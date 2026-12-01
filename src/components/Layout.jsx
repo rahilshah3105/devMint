@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Sidebar from './Sidebar';
-import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import AdBanner from './AdBanner';
+import { SponsorCard, DonateCard, CookieConsent } from '../mint-ui';
 import { SEO_BY_PATH } from '../utils/seo';
 import './Layout.css';
 
@@ -430,20 +431,35 @@ export default function Layout() {
           />
         </div>
 
+        {/* Support and sponsor — labelled, fixed-height, never overlay the tool */}
+        <div className="mint-container" style={{ paddingBottom: 24 }}>
+          <div className="mint-grid mint-grid-2">
+            <SponsorCard
+              title="Reach developers who ship"
+              description="DevMint is used by developers for formatting, diffing, JSON work and code sharing. Sponsor placements stay useful and clearly labelled."
+              cta="Ask about placement"
+            />
+            <DonateCard compact />
+          </div>
+        </div>
+
         {/* Premium Footer */}
         <footer className="footer-section">
           <div className="footer-content">
             <div className="footer-left">
-              <Link to="/privacy" className="footer-link">Privacy Policy</Link>
+              <a href="/privacy.html" className="footer-link">Privacy Policy</a>
+              <a href="/terms.html" className="footer-link" style={{ marginLeft: 12 }}>Terms</a>
+              <a href="/contact.html" className="footer-link" style={{ marginLeft: 12 }}>Contact</a>
             </div>
             <div className="footer-center">
               <span>Made with <span className="heart-icon">❤️</span> in India</span>
             </div>
             <div className="footer-right">
-              &copy; 2026 DevMint. All rights reserved.
+              &copy; {new Date().getFullYear()} DevMint. All rights reserved.
             </div>
           </div>
         </footer>
+        <CookieConsent />
       </main>
     </div>
   );

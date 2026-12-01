@@ -11,8 +11,10 @@ export function ThemeProvider({ children }) {
   });
 
   useEffect(() => {
-    // Apply theme to document
+    // Apply theme to document (Mint + DevMint legacy attributes)
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-mint-theme', theme);
+    localStorage.setItem('mint-theme', theme);
   }, [theme]);
 
   // Listen for OS/Browser theme changes if no override is set

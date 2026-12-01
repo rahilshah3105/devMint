@@ -10,12 +10,17 @@ import {
   RefreshCw,
   Send,
   Info,
-  FileText
+  FileText,
+  Download,
+  Upload,
+  Save,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { LANGUAGES } from '../utils/constants';
 import CustomSelect from '../components/CustomSelect';
 import ResourceLinks from '../components/ResourceLinks';
+import { MintMenu } from '../mint-ui';
 import './ToolPage.css';
 import './CodeShare.css';
 
@@ -58,8 +63,11 @@ export default function CodeShare() {
   const [hasUncopiedChanges, setHasUncopiedChanges] = useState(false);
   const [toast, setToast] = useState(null);
   const [toastHiding, setToastHiding] = useState(false);
-  const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [savedFiles, setSavedFiles] = useState([]);
+  const [images, setImages] = useState([]);
+  const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   // Refs for polling & sync locks
   const lastEditTimeRef = useRef(0);
@@ -68,7 +76,6 @@ export default function CodeShare() {
   const saveTimeoutRef = useRef(null);
   const tabsRef = useRef(tabs);
   const activeTabIdRef = useRef(activeTabId);
-  const shareMenuRef = useRef(null);
 
   // Maintain refs of state for the polling timer to prevent resetting interval
   useEffect(() => {
@@ -76,16 +83,28 @@ export default function CodeShare() {
     activeTabIdRef.current = activeTabId;
   }, [tabs, activeTabId]);
 
-  // Close share menu on outside click
+  // Persist CodeShare workspace locally for future reference
   useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (shareMenuRef.current && !shareMenuRef.current.contains(e.target)) {
-        setShareMenuOpen(false);
+    try {
+      const saved = localStorage.getItem('devmint-codeshare-workspace');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.tabs) && parsed.tabs.length) setTabs(parsed.tabs);
+        if (parsed.activeTabId) setActiveTabId(parsed.activeTabId);
+        if (Array.isArray(parsed.images)) setImages(parsed.images);
       }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    } catch (err) {
+      console.warn('Failed to load saved workspace:', err);
+    }
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devmint-codeshare-workspace', JSON.stringify({ tabs, activeTabId, images }));
+    } catch (err) {
+      console.warn('Failed to save workspace:', err);
+    }
+  }, [tabs, activeTabId, images]);
 
   // Toast notifier helper with smooth entry and exit animation
   const showToast = (message) => {
@@ -330,6 +349,67 @@ export default function CodeShare() {
     showToast('Active tab content copied to clipboard!');
   };
 
+  const downloadActiveTab = () => {
+    const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
+    if (!activeTab) return;
+    const blob = new Blob([activeTab.content || ''], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = activeTab.name || 'code.txt';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('File downloaded.');
+  };
+
+  const uploadCodeFile = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'txt';
+      const langMap = {
+        js: 'javascript', ts: 'typescript', py: 'python', java: 'java', cpp: 'cpp', c: 'c',
+        cs: 'csharp', go: 'go', rs: 'rust', php: 'php', rb: 'ruby', sql: 'sql', html: 'html',
+        css: 'css', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', xml: 'xml', sh: 'shell', txt: 'plaintext'
+      };
+      const language = langMap[ext] || 'plaintext';
+      const newId = Math.random().toString(36).substring(2, 9);
+      const newTab = { id: newId, name: file.name, content: String(reader.result || ''), language };
+      const nextTabs = [...tabs, newTab];
+      setTabs(nextTabs);
+      setActiveTabId(newId);
+      triggerSave(nextTabs, newId);
+      showToast(`Imported ${file.name}.`);
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  };
+
+  const uploadImage = (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = { id: Math.random().toString(36).substring(2, 9), name: file.name, dataUrl: String(reader.result || '') };
+      setImages((prev) => [...prev, image]);
+      showToast(`Image ${file.name} added to attachments.`);
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  };
+
+  const removeImage = (id) => {
+    setImages((prev) => prev.filter((img) => img.id !== id));
+  };
+
+  const copyImageDataUrl = (dataUrl) => {
+    navigator.clipboard.writeText(dataUrl);
+    showToast('Image data URL copied.');
+  };
+
   const resetWorkspace = () => {
     navigate('/share');
   };
@@ -395,47 +475,31 @@ export default function CodeShare() {
           </button>
 
           {roomId && (
-            <div className="relative" ref={shareMenuRef}>
-              <button
-                className="secondary-button flex items-center gap-2"
-                onClick={() => setShareMenuOpen(!shareMenuOpen)}
-                title="Share workspace"
-              >
-                <Share2 size={16} />
-                <span>Share</span>
-              </button>
-              {shareMenuOpen && (
-                <div className="share-dropdown-menu">
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="share-dropdown-item"
-                    onClick={() => setShareMenuOpen(false)}
-                  >
-                    <Send size={14} />
-                    <span>Share via WhatsApp</span>
-                  </a>
-                  {navigator.share && (
-                    <button
-                      className="share-dropdown-item-btn"
-                      type="button"
-                      onClick={() => {
-                        setShareMenuOpen(false);
-                        navigator.share({
-                          title: 'DevMint Live Workspace',
-                          text: 'Collaborate with me on this real-time DevMint workspace:',
-                          url: shareUrl
-                        }).catch(() => { });
-                      }}
-                    >
-                      <Share2 size={14} />
-                      <span>System Share</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <MintMenu
+              className="share-menu-control"
+              triggerClassName="secondary-button flex items-center gap-2"
+              ariaLabel="Share workspace"
+              showChevron={false}
+              label={<><Share2 size={16} /><span>Share</span></>}
+              items={[
+                {
+                  label: 'Share via WhatsApp',
+                  icon: <Send size={14} />,
+                  onClick: () => window.open(whatsappUrl, '_blank', 'noopener,noreferrer'),
+                },
+                ...(typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+                  ? [{
+                      label: 'System Share',
+                      icon: <Share2 size={14} />,
+                      onClick: () => navigator.share({
+                        title: 'DevMint Live Workspace',
+                        text: 'Collaborate with me on this real-time DevMint workspace:',
+                        url: shareUrl,
+                      }).catch(() => { }),
+                    }]
+                  : []),
+              ]}
+            />
           )}
         </div>
       </header>
@@ -497,6 +561,20 @@ export default function CodeShare() {
               />
             </div>
               <div className="controls-right">
+                <input ref={fileInputRef} type="file" accept=".txt,.js,.ts,.jsx,.tsx,.py,.java,.cpp,.c,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.yml,.yaml,.md,.xml,.sh" onChange={uploadCodeFile} style={{ display: 'none' }} />
+                <input ref={imageInputRef} type="file" accept="image/*" onChange={uploadImage} style={{ display: 'none' }} />
+                <button className="secondary-button flex items-center gap-1.5" onClick={() => fileInputRef.current?.click()} title="Import a code/text file">
+                  <Upload size={14} />
+                  <span>Import</span>
+                </button>
+                <button className="secondary-button flex items-center gap-1.5" onClick={downloadActiveTab} title="Download active tab as a file">
+                  <Download size={14} />
+                  <span>Download</span>
+                </button>
+                <button className="secondary-button flex items-center gap-1.5" onClick={() => imageInputRef.current?.click()} title="Attach an image">
+                  <ImageIcon size={14} />
+                  <span>Image</span>
+                </button>
                 <button
                   className={`secondary-button flex items-center gap-1.5 transition-all ${
                     hasUncopiedChanges ? 'border-[var(--accent-primary)] shadow-[0_0_8px_rgba(59,130,246,0.3)] animate-pulse' : ''
@@ -530,6 +608,26 @@ export default function CodeShare() {
                 </span>
               </div>
           </div>
+
+          {images.length > 0 && (
+            <div className="glass-panel" style={{ margin: '12px 0', padding: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <strong>Image attachments</strong>
+                <span className="text-[var(--text-secondary)]" style={{ fontSize: '0.8rem' }}>{images.length} image(s)</span>
+              </div>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {images.map((img) => (
+                  <div key={img.id} style={{ position: 'relative' }}>
+                    <img src={img.dataUrl} alt={img.name} style={{ width: '96px', height: '96px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                    <div style={{ display: 'flex', gap: '4px', marginTop: '4px' }}>
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => copyImageDataUrl(img.dataUrl)}>Copy</button>
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => removeImage(img.id)}>Remove</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Monaco Editor Pane */}
           <div className="monaco-editor-wrapper">

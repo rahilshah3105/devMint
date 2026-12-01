@@ -10,15 +10,15 @@
     "prebuild": "npm run sitemap:generate",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node ../mint-ui/scripts/smoke.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.13.1"
-    ,
+    "react-router-dom": "^7.13.1",
     "ws": "^8.13.0"
   },
   "devDependencies": {
