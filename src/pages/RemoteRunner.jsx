@@ -4,8 +4,15 @@ import Editor from '@monaco-editor/react';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
 import FileActions from '../components/FileActions';
-import { ensureExtension } from '../utils/fileUtils';
-import { Play, Terminal as TermIcon, Loader2, Copy, Check } from 'lucide-react';
+import FileTabs from '../components/FileTabs';
+import {
+  ensureExtension,
+  extensionForLanguage,
+  languageFromFilename,
+  readFileAsText,
+  downloadText,
+} from '../utils/fileUtils';
+import { Check, Copy, FastForward, Loader2, Play, Terminal as TermIcon, Upload } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import './ToolPage.css';
 
@@ -39,96 +46,157 @@ const DEFAULT_CODE = {
 };
 
 const STORAGE_KEY = 'devtoolkit_runner_lang';
+const FILES_KEY = 'devmint-remote-runner-workspace';
+
+const makeId = () => (
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+);
+
+const languageById = (id) => LANGUAGES.find((lang) => lang.id === id) || LANGUAGES[0];
+
+function createFile(overrides = {}) {
+  const languageId = overrides.languageId || 'python';
+  return {
+    id: makeId(),
+    name: `program.${extensionForLanguage(languageId)}`,
+    languageId,
+    content: DEFAULT_CODE[languageId] || '',
+    output: '',
+    errorMsg: '',
+    ...overrides,
+  };
+}
+
+function readWorkspace() {
+  try {
+    const raw = localStorage.getItem(FILES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.files) || parsed.files.length === 0) return null;
+    const files = parsed.files.map((file) => {
+      const languageId = LANGUAGES.some((lang) => lang.id === file.languageId) ? file.languageId : 'python';
+      return {
+        id: file.id || makeId(),
+        name: file.name || `program.${extensionForLanguage(languageId)}`,
+        languageId,
+        content: typeof file.content === 'string' ? file.content : DEFAULT_CODE[languageId],
+        output: '',
+        errorMsg: '',
+      };
+    });
+    const activeId = files.some((file) => file.id === parsed.activeId) ? parsed.activeId : files[0].id;
+    return { files, activeId };
+  } catch {
+    return null;
+  }
+}
+
+function renameForLanguage(name, languageId) {
+  const base = String(name || 'program').replace(/\.[^.]+$/, '') || 'program';
+  return `${base}.${extensionForLanguage(languageId)}`;
+}
+
+function uniqueName(files, base, extension) {
+  const names = new Set(files.map((file) => file.name));
+  let candidate = `${base}.${extension}`;
+  let index = 2;
+  while (names.has(candidate)) {
+    candidate = `${base}-${index}.${extension}`;
+    index += 1;
+  }
+  return candidate;
+}
 
 export default function RemoteRunner() {
   const { theme } = useTheme();
   const location = useLocation();
 
-  // Restore last selected language from localStorage or URL parameter
-  const getInitialLang = () => {
+  const getInitialLanguage = () => {
     try {
       const params = new URLSearchParams(window.location.search);
       const langParam = params.get('lang');
       if (langParam) {
-        const found = LANGUAGES.find(l => l.id === langParam.toLowerCase());
+        const found = LANGUAGES.find((lang) => lang.id === langParam.toLowerCase());
         if (found) return found;
       }
-
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const found = LANGUAGES.find(l => l.id === saved);
+        const found = LANGUAGES.find((lang) => lang.id === saved);
         if (found) return found;
       }
     } catch { /* ignore */ }
     return LANGUAGES[0];
   };
 
-  const [language, setLanguage] = useState(getInitialLang);
-  const [code, setCode] = useState(() => DEFAULT_CODE[getInitialLang().id]);
-  const [output, setOutput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [initialWorkspace] = useState(() => {
+    const saved = readWorkspace();
+    if (saved) return saved;
+    const language = getInitialLanguage();
+    const file = createFile({ languageId: language.id });
+    return { files: [file], activeId: file.id };
+  });
+
+  const [files, setFiles] = useState(initialWorkspace.files);
+  const [activeId, setActiveId] = useState(initialWorkspace.activeId);
+  const [runningId, setRunningId] = useState(null);
+  const [runningAll, setRunningAll] = useState(false);
   const [copied, setCopied] = useState(false);
   const editorRef = useRef(null);
-  const executeCodeRef = useRef(() => { });
+  const fileInputRef = useRef(null);
+  const runRef = useRef(() => { });
+  const filesRef = useRef(files);
+  const runningRef = useRef(false);
+
+  const activeFile = files.find((file) => file.id === activeId) || files[0];
+  const activeLanguage = languageById(activeFile?.languageId);
+  const busy = runningId !== null || runningAll;
+
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
+  // Persist every tab so a reload keeps the whole multi-file project.
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILES_KEY, JSON.stringify({
+        files: files.map(({ id, name, languageId, content }) => ({ id, name, languageId, content })),
+        activeId,
+      }));
+    } catch (err) {
+      console.warn('Failed to save runner workspace:', err);
+    }
+  }, [files, activeId]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const langParam = params.get('lang');
-    if (langParam) {
-      const found = LANGUAGES.find(l => l.id === langParam.toLowerCase());
-      if (found && found.id !== language.id) {
-        setLanguage(found);
-        setCode(DEFAULT_CODE[found.id] || '');
-        setOutput('');
-        setErrorMsg('');
-      }
-    }
-  }, [location.search, language.id]);
+    if (!langParam) return;
+    const found = LANGUAGES.find((lang) => lang.id === langParam.toLowerCase());
+    if (!found || !activeFile || activeFile.languageId === found.id) return;
+    setFiles((prev) => prev.map((file) => (
+      file.id === activeFile.id ? { ...file, languageId: found.id, name: renameForLanguage(file.name, found.id) } : file
+    )));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
-  const handleLanguageChange = (e) => {
-    const langId = e.target.value;
-    const selectedLang = LANGUAGES.find(l => l.id === langId);
-    setLanguage(selectedLang);
-    setCode(DEFAULT_CODE[langId] || '');
-    setOutput('');
-    setErrorMsg('');
-    try { localStorage.setItem(STORAGE_KEY, langId); } catch { /* ignore */ }
+  const updateFile = (id, patch) => {
+    setFiles((prev) => prev.map((file) => (file.id === id ? { ...file, ...patch } : file)));
   };
 
-  const copyCode = () => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleImport = (content) => {
-    setCode(content);
-    setOutput('');
-    setErrorMsg('');
-  };
-
-  const getExport = () => ({ content: code, filename: ensureExtension('program', language.id) });
-
-  const executeCode = async () => {
-    setIsLoading(true);
-    setErrorMsg('');
-    // setOutput('Compiling and running on Wandbox (free community compiler)...');
-    setOutput('Compiling and running...');
-
+  const compileFile = async (file) => {
+    const language = languageById(file.languageId);
     try {
       const response = await fetch('/api/wandbox/compile.json', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           compiler: language.compiler,
           // Wandbox uses prog.java as filename for Java — public class must match.
-          // Strip 'public' from class/interface/enum declarations to avoid filename mismatch.
           code: language.id === 'java'
-            ? code.replace(/\bpublic\s+(class|interface|enum|record)\b/g, '$1')
-            : code,
+            ? file.content.replace(/\bpublic\s+(class|interface|enum|record)\b/g, '$1')
+            : file.content,
           save: false
         })
       });
@@ -136,41 +204,155 @@ export default function RemoteRunner() {
       const data = await response.json();
 
       if (response.status !== 200 || data.error) {
-        setErrorMsg(data.error || 'API returned an error.');
-        setOutput('');
-      } else {
-        // Wandbox returns compiler_message, program_message, status
-        let outText = '';
-
-        if (data.compiler_message || data.compiler_error) {
-          outText += `--- Compiler Output ---\n${data.compiler_message || data.compiler_error}\n`;
-        }
-
-        if (data.program_message || data.program_output) {
-          outText += `--- Execution Output ---\n${data.program_message || data.program_output || ''}`;
-        }
-
-        if (data.status !== '0') {
-          outText = `Program exited with code ${data.status}\n\n${outText}`;
-        }
-
-        setOutput(outText.trim() || 'Program executed successfully with no output.');
+        return { output: '', errorMsg: data.error || 'API returned an error.' };
       }
+
+      let outText = '';
+      if (data.compiler_message || data.compiler_error) {
+        outText += `--- Compiler Output ---\n${data.compiler_message || data.compiler_error}\n`;
+      }
+      if (data.program_message || data.program_output) {
+        outText += `--- Execution Output ---\n${data.program_message || data.program_output || ''}`;
+      }
+      if (data.status !== '0') {
+        outText = `Program exited with code ${data.status}\n\n${outText}`;
+      }
+
+      return { output: outText.trim() || 'Program executed successfully with no output.', errorMsg: '' };
     } catch {
-      setErrorMsg('Network error: Could not reach execution server.');
-      setOutput('');
-    } finally {
-      setIsLoading(false);
+      return { output: '', errorMsg: 'Network error: Could not reach execution server.' };
     }
   };
 
-  executeCodeRef.current = executeCode;
+  const runFile = async (fileId) => {
+    if (runningRef.current) return;
+    const file = filesRef.current.find((item) => item.id === fileId);
+    if (!file) return;
+
+    runningRef.current = true;
+    setRunningId(file.id);
+    updateFile(file.id, { output: 'Compiling and running...', errorMsg: '' });
+
+    const result = await compileFile(file);
+    updateFile(file.id, result);
+
+    runningRef.current = false;
+    setRunningId(null);
+  };
+
+  // Compile every open tab in order; each tab keeps its own output.
+  const runAll = async () => {
+    if (runningRef.current) return;
+    const queue = filesRef.current.slice();
+    if (!queue.length) return;
+
+    runningRef.current = true;
+    setRunningAll(true);
+
+    for (const file of queue) {
+      setRunningId(file.id);
+      updateFile(file.id, { output: 'Compiling and running...', errorMsg: '' });
+      const result = await compileFile(file);
+      updateFile(file.id, result);
+    }
+
+    runningRef.current = false;
+    setRunningId(null);
+    setRunningAll(false);
+  };
+
+  runRef.current = () => activeFile && runFile(activeFile.id);
+
+  const addFile = () => {
+    const languageId = activeFile?.languageId || getInitialLanguage().id;
+    const name = uniqueName(files, 'program', extensionForLanguage(languageId));
+    const file = createFile({ languageId, name });
+    setFiles((prev) => [...prev, file]);
+    setActiveId(file.id);
+  };
+
+  const closeFile = (id) => {
+    if (files.length === 1) {
+      const replacement = createFile({ languageId: activeFile?.languageId });
+      setFiles([replacement]);
+      setActiveId(replacement.id);
+      return;
+    }
+    const index = files.findIndex((file) => file.id === id);
+    const nextFiles = files.filter((file) => file.id !== id);
+    setFiles(nextFiles);
+    if (id === activeId) {
+      const nextActive = nextFiles[Math.max(0, index - 1)] || nextFiles[0];
+      setActiveId(nextActive.id);
+    }
+  };
+
+  const handleLanguageChange = (event) => {
+    if (!activeFile) return;
+    const language = languageById(event.target.value);
+    updateFile(activeFile.id, {
+      languageId: language.id,
+      name: renameForLanguage(activeFile.name, language.id),
+      output: '',
+      errorMsg: '',
+    });
+    try { localStorage.setItem(STORAGE_KEY, language.id); } catch { /* ignore */ }
+  };
+
+  const copyCode = () => {
+    if (!activeFile) return;
+    navigator.clipboard.writeText(activeFile.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleImport = (content, file) => {
+    if (!activeFile) return;
+    const patch = { content, output: '', errorMsg: '' };
+    if (file?.name) {
+      const detected = languageFromFilename(file.name);
+      const matched = LANGUAGES.find((lang) => lang.id === detected);
+      patch.name = file.name;
+      if (matched) patch.languageId = matched.id;
+    }
+    updateFile(activeFile.id, patch);
+  };
+
+  const handleImportMultiple = async (event) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!selected.length) return;
+
+    const imported = await Promise.all(selected.map(async (file) => {
+      const detected = languageFromFilename(file.name);
+      const matched = LANGUAGES.find((lang) => lang.id === detected);
+      const languageId = matched?.id || activeFile?.languageId || 'python';
+      return createFile({
+        name: file.name,
+        languageId,
+        content: await readFileAsText(file),
+      });
+    }));
+
+    setFiles((prev) => [...prev, ...imported]);
+    setActiveId(imported[imported.length - 1].id);
+  };
+
+  const getExport = () => (activeFile ? {
+    content: activeFile.content,
+    filename: ensureExtension(activeFile.name || 'program', activeFile.languageId),
+  } : null);
+
+  const saveOutput = () => {
+    if (!activeFile?.output) return;
+    downloadText(`${activeFile.name.replace(/\.[^.]+$/, '')}-output.txt`, activeFile.output);
+  };
 
   const handleEditorDidMount = (editor, monaco) => {
     editorRef.current = editor;
 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-      if (!isLoading) executeCodeRef.current();
+      if (!runningRef.current) runRef.current();
     });
 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Space, () => {
@@ -178,9 +360,13 @@ export default function RemoteRunner() {
     });
   };
 
+  const monacoLanguage = activeFile?.languageId === 'c' || activeFile?.languageId === 'cpp'
+    ? 'cpp'
+    : activeFile?.languageId || 'plaintext';
+
   const resources = [
-    { title: "Wandbox API Documentation", url: "https://github.com/melpon/wandbox/blob/master/kennel/API.rst" },
-    { title: "Wandbox Main Site", url: "https://wandbox.org/" }
+    { title: 'Wandbox API Documentation', url: 'https://github.com/melpon/wandbox/blob/master/kennel/API.rst' },
+    { title: 'Wandbox Main Site', url: 'https://wandbox.org/' }
   ];
 
   return (
@@ -188,62 +374,116 @@ export default function RemoteRunner() {
       <header className="tool-header">
         <div>
           <h2>Multi-Language Remote Runner</h2>
-          <p>Instantly compile and execute code in isolated containers via the public Wandbox API.</p>
-          <p className="text-xs text-[var(--text-muted)] mt-2">Shortcut: Ctrl/Cmd + Enter to run code</p>
+          <p>Compile and run multiple files in isolated containers via the public Wandbox API.</p>
+          <p className="text-xs text-[var(--text-muted)] mt-2">Shortcut: Ctrl/Cmd + Enter runs the active file. Use + to add tabs and run each file separately.</p>
         </div>
-        <div className="flex gap-2 items-center relative z-20">
+        <div className="flex gap-2 items-center relative z-20 flex-wrap">
           <CustomSelect
-            value={language.id}
+            value={activeFile?.languageId || 'python'}
             onChange={handleLanguageChange}
-            disabled={isLoading}
+            disabled={busy}
             options={LANGUAGES.map(lang => ({ value: lang.id, label: `${lang.name} (v${lang.version})` }))}
           />
           <FileActions onImport={handleImport} getExport={getExport} importLabel="Open" exportLabel="Save" />
+          {activeFile?.output && (
+            <button className="secondary-button flex items-center gap-2" onClick={saveOutput}>
+              Save Output
+            </button>
+          )}
           <button
-            className={`primary-button run-button flex items-center gap-2 min-w-[120px] justify-center${isLoading ? ' loading' : ''}`}
-            onClick={executeCode}
-            disabled={isLoading}
+            className={`secondary-button flex items-center gap-2${runningAll ? ' loading' : ''}`}
+            onClick={runAll}
+            disabled={busy}
+            title="Compile and run every open file"
           >
-            {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
-            {isLoading ? 'Running...' : 'Run Code'}
+            {runningAll ? <Loader2 size={16} className="animate-spin" /> : <FastForward size={16} />}
+            {runningAll ? 'Running All...' : 'Run All'}
+          </button>
+          <button
+            className={`primary-button run-button flex items-center gap-2 min-w-[120px] justify-center${runningId === activeFile?.id ? ' loading' : ''}`}
+            onClick={() => activeFile && runFile(activeFile.id)}
+            disabled={busy}
+          >
+            {runningId === activeFile?.id ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} fill="currentColor" />}
+            {runningId === activeFile?.id ? 'Running...' : 'Run File'}
           </button>
         </div>
       </header>
 
-      {errorMsg && (
+      {activeFile?.errorMsg && (
         <div className="bg-red-900/20 border border-red-500/30 text-red-500 px-4 py-3 rounded-md text-sm mb-4">
-          <strong>Execution Engine Error:</strong> {errorMsg}
+          <strong>Execution Engine Error:</strong> {activeFile.errorMsg}
         </div>
       )}
 
       <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-[500px]">
         {/* Editor Panel */}
         <div className="flex-[3] glass-panel rounded-xl overflow-hidden flex flex-col shadow border-[var(--border-light)]">
-          <div className="panel-header bg-[var(--header-glass-bg)] flex justify-between items-center border-b border-[var(--border-light)]">
-            <span>Editor - {language.name}</span>
-            <button
-              onClick={copyCode}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '4px',
-                fontSize: '0.75rem', fontWeight: '500',
-                color: copied ? 'var(--accent-success)' : 'var(--text-muted)',
-                padding: '2px 8px', borderRadius: '4px',
-                background: 'transparent', border: 'none', cursor: 'pointer',
-                transition: 'color 0.2s'
-              }}
-              title="Copy code to clipboard"
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? 'Copied!' : 'Copy'}
-            </button>
+          <FileTabs
+            files={files}
+            activeId={activeFile?.id}
+            onSelect={setActiveId}
+            onAdd={addFile}
+            onClose={closeFile}
+            addLabel="New file"
+          />
+
+          <div className="file-tabs-meta">
+            <input
+              type="text"
+              className="file-name-input"
+              value={activeFile?.name || ''}
+              onChange={(event) => activeFile && updateFile(activeFile.id, { name: event.target.value })}
+              placeholder={`program.${extensionForLanguage(activeFile?.languageId || 'python')}`}
+              title="Rename the active file"
+              spellCheck={false}
+            />
+            <span className="file-count">
+              {files.length} {files.length === 1 ? 'file' : 'files'} · {activeLanguage.name}
+            </span>
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".py,.js,.mjs,.cjs,.ts,.java,.cpp,.cc,.c,.cs,.go,.rs,.php,.rb,.txt"
+                multiple
+                onChange={handleImportMultiple}
+                style={{ display: 'none' }}
+              />
+              <button
+                className="secondary-button flex items-center gap-1.5"
+                onClick={() => fileInputRef.current?.click()}
+                title="Import one or more files as tabs"
+              >
+                <Upload size={14} />
+                Import Files
+              </button>
+              <button
+                onClick={copyCode}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '4px',
+                  fontSize: '0.75rem', fontWeight: '500',
+                  color: copied ? 'var(--accent-success)' : 'var(--text-muted)',
+                  padding: '4px 8px', borderRadius: '4px',
+                  background: 'transparent', border: 'none', cursor: 'pointer',
+                  transition: 'color 0.2s'
+                }}
+                title="Copy the active file to the clipboard"
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+            </div>
           </div>
+
           <div className="monaco-editor-wrapper py-2">
             <Editor
               height="100%"
-              language={language.id === 'c' || language.id === 'cpp' ? 'cpp' : language.id}
+              path={`file:///${activeFile?.id || 'program'}`}
+              language={monacoLanguage}
               theme={theme === 'dark' ? 'vs-dark' : 'light'}
-              value={code}
-              onChange={(val) => setCode(val || '')}
+              value={activeFile?.content || ''}
+              onChange={(value) => activeFile && updateFile(activeFile.id, { content: value || '' })}
               onMount={handleEditorDidMount}
               options={{
                 minimap: { enabled: false },
@@ -267,10 +507,10 @@ export default function RemoteRunner() {
         <div className="flex-[2] glass-panel rounded-xl overflow-hidden flex flex-col shadow border-[var(--border-light)] bg-black">
           <div className="panel-header flex items-center gap-2 text-[var(--text-secondary)] bg-[#111111] border-b border-[#222222]">
             <TermIcon size={14} />
-            <span>Terminal Output</span>
+            <span>Terminal Output — {activeFile?.name || 'file'}</span>
           </div>
           <div className="flex-1 p-4 font-mono text-sm overflow-y-auto custom-scrollbar text-[#f4f4f5] whitespace-pre-wrap selection:bg-[#3b82f6] selection:text-white">
-            {output ? output : <span className="opacity-40 italic">Waiting for execution...</span>}
+            {activeFile?.output ? activeFile.output : <span className="opacity-40 italic">Waiting for execution...</span>}
           </div>
         </div>
       </div>

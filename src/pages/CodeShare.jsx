@@ -83,6 +83,7 @@ export default function CodeShare() {
   const [toastHiding, setToastHiding] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [images, setImages] = useState(() => (Array.isArray(savedWorkspace?.images) ? savedWorkspace.images : []));
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -388,17 +389,40 @@ export default function CodeShare() {
     event.target.value = '';
   };
 
-  const uploadImage = (event) => {
-    const file = event.target.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const image = { id: Math.random().toString(36).substring(2, 9), name: file.name, dataUrl: String(reader.result || '') };
-      setImages((prev) => [...prev, image]);
-      showToast(`Image ${file.name} added to attachments.`);
-    };
-    reader.readAsDataURL(file);
+  const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+  const addImages = (fileList) => {
+    const selected = Array.from(fileList || []).filter((file) => file.type.startsWith('image/'));
+    if (!selected.length) return;
+    const oversized = selected.find((file) => file.size > MAX_IMAGE_BYTES);
+    if (oversized) {
+      showToast(`${oversized.name} is too large. Please use an image under 4 MB.`);
+      return;
+    }
+    selected.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const image = {
+          id: Math.random().toString(36).substring(2, 9),
+          name: file.name,
+          dataUrl: String(reader.result || ''),
+        };
+        setImages((prev) => [...prev, image]);
+      };
+      reader.readAsDataURL(file);
+    });
+    showToast(selected.length === 1 ? `Attached ${selected[0].name}.` : `Attached ${selected.length} images.`);
+  };
+
+  const handleImageInput = (event) => {
+    addImages(event.target.files);
     event.target.value = '';
+  };
+
+  const handleImageDrop = (event) => {
+    event.preventDefault();
+    setIsDraggingImage(false);
+    addImages(event.dataTransfer.files);
   };
 
   const removeImage = (id) => {
@@ -479,6 +503,7 @@ export default function CodeShare() {
                   <li>Manage multiple files/notes in a single session by clicking <strong>+</strong> to add tabs.</li>
                   <li>Toggle between Plain Text, JavaScript, HTML, SQL, etc., for syntax highlight.</li>
                   <li>A 2-second edit lock keeps your cursor steady while typing.</li>
+                  <li>Drag an image into the footer drop zone to attach it to the workspace.</li>
                   <li>Paste formats, lists, JSON payloads, snippets, or general notes.</li>
                 </ul>
               </div>
@@ -583,7 +608,6 @@ export default function CodeShare() {
             </div>
               <div className="controls-right">
                 <input ref={fileInputRef} type="file" accept=".txt,.js,.ts,.jsx,.tsx,.py,.java,.cpp,.c,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.yml,.yaml,.md,.xml,.sh" onChange={uploadCodeFile} style={{ display: 'none' }} />
-                <input ref={imageInputRef} type="file" accept="image/*" onChange={uploadImage} style={{ display: 'none' }} />
                 <button className="secondary-button flex items-center gap-1.5" onClick={() => fileInputRef.current?.click()} title="Import a code/text file">
                   <Upload size={14} />
                   <span>Import</span>
@@ -591,10 +615,6 @@ export default function CodeShare() {
                 <button className="secondary-button flex items-center gap-1.5" onClick={downloadActiveTab} title="Download active tab as a file">
                   <Download size={14} />
                   <span>Download</span>
-                </button>
-                <button className="secondary-button flex items-center gap-1.5" onClick={() => imageInputRef.current?.click()} title="Attach an image">
-                  <ImageIcon size={14} />
-                  <span>Image</span>
                 </button>
                 <button
                   className={`secondary-button flex items-center gap-1.5 transition-all ${
@@ -630,27 +650,6 @@ export default function CodeShare() {
               </div>
           </div>
 
-          {images.length > 0 && (
-            <div className="glass-panel" style={{ margin: '12px 0', padding: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <strong>Image attachments</strong>
-                <span className="text-[var(--text-secondary)]" style={{ fontSize: '0.8rem' }}>{images.length} image(s)</span>
-              </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                {images.map((img) => (
-                  <div key={img.id} style={{ position: 'relative' }}>
-                    <img src={img.dataUrl} alt={img.name} style={{ width: '96px', height: '96px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                    <div style={{ display: 'flex', gap: '4px', marginTop: '4px', flexWrap: 'wrap' }}>
-                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => copyImageDataUrl(img.dataUrl)}>Copy</button>
-                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => downloadImage(img)}>Save</button>
-                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => removeImage(img.id)}>Remove</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Monaco Editor Pane */}
           <div className="monaco-editor-wrapper">
             <Editor
@@ -678,6 +677,61 @@ export default function CodeShare() {
                 }
               }}
             />
+          </div>
+
+          {/* Image sharing — drag & drop or upload from the editor footer */}
+          <div className="image-share-section">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleImageInput}
+              style={{ display: 'none' }}
+            />
+            <div
+              className={`image-dropzone${isDraggingImage ? ' dragging' : ''}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => imageInputRef.current?.click()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  imageInputRef.current?.click();
+                }
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDraggingImage(true);
+              }}
+              onDragLeave={() => setIsDraggingImage(false)}
+              onDrop={handleImageDrop}
+              title="Attach images to this workspace"
+            >
+              <ImageIcon size={18} className="image-dropzone-icon" />
+              <div className="image-dropzone-copy">
+                <span className="image-dropzone-title">
+                  Drag &amp; drop an image here, or <strong>click to upload</strong>
+                </span>
+                <span className="image-dropzone-hint">PNG, JPG, GIF, SVG or WebP · up to 4 MB each</span>
+              </div>
+            </div>
+
+            {images.length > 0 && (
+              <div className="image-attachments">
+                {images.map((img) => (
+                  <div key={img.id} className="image-attachment">
+                    <img src={img.dataUrl} alt={img.name} />
+                    <span className="image-attachment-name" title={img.name}>{img.name}</span>
+                    <div className="image-attachment-actions">
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => copyImageDataUrl(img.dataUrl)}>Copy</button>
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => downloadImage(img)}>Save</button>
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => removeImage(img.id)}>Remove</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
