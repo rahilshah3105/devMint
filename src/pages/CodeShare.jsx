@@ -23,7 +23,25 @@ import { MintMenu } from '../mint-ui';
 import './ToolPage.css';
 import './CodeShare.css';
 
+const WORKSPACE_KEY = 'devmint-codeshare-workspace';
+
+// Read the saved local workspace once per component mount. Restoring in a
+// lazy initializer (instead of an effect) avoids the save effect racing the
+// load and overwriting the stored workspace with defaults on first render.
+function readSavedWorkspace() {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.tabs) || parsed.tabs.length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export default function CodeShare() {
+  const savedWorkspace = readSavedWorkspace();
   const { theme } = useTheme();
   const params = useParams();
   const location = useLocation();
@@ -34,6 +52,7 @@ export default function CodeShare() {
 
   // State Management
   const [tabs, setTabs] = useState(() => {
+    if (savedWorkspace) return savedWorkspace.tabs;
     const params = new URLSearchParams(window.location.search);
     const langParam = params.get('lang');
     if (langParam) {
@@ -54,7 +73,7 @@ export default function CodeShare() {
       { id: '1', name: 'Notes.txt', content: '// Write or paste anything here...\n', language: 'plaintext' }
     ];
   });
-  const [activeTabId, setActiveTabId] = useState('1');
+  const [activeTabId, setActiveTabId] = useState(() => savedWorkspace?.activeTabId || '1');
   const [roomId, setRoomId] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'syncing' | 'synced' | 'error'
   const [copied, setCopied] = useState(false);
@@ -63,7 +82,7 @@ export default function CodeShare() {
   const [toast, setToast] = useState(null);
   const [toastHiding, setToastHiding] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [images, setImages] = useState([]);
+  const [images, setImages] = useState(() => (Array.isArray(savedWorkspace?.images) ? savedWorkspace.images : []));
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -81,24 +100,10 @@ export default function CodeShare() {
     activeTabIdRef.current = activeTabId;
   }, [tabs, activeTabId]);
 
-  // Persist CodeShare workspace locally for future reference
+  // Persist the workspace locally so a reload keeps the user's tabs/images.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('devmint-codeshare-workspace');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.tabs) && parsed.tabs.length) setTabs(parsed.tabs);
-        if (parsed.activeTabId) setActiveTabId(parsed.activeTabId);
-        if (Array.isArray(parsed.images)) setImages(parsed.images);
-      }
-    } catch (err) {
-      console.warn('Failed to load saved workspace:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('devmint-codeshare-workspace', JSON.stringify({ tabs, activeTabId, images }));
+      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ tabs, activeTabId, images }));
     } catch (err) {
       console.warn('Failed to save workspace:', err);
     }
