@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const fieldStyle = {
@@ -106,7 +107,13 @@ export default function MockDataGenerator() {
           <h2>Mock Data Generator</h2>
           <p>Generate JSON and CSV test data from simple field schema lines.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setSchema(content)}
+            getExport={() => ({ content: output.json, filename: 'mock-data.json', mime: 'application/json;charset=utf-8' })}
+            importLabel="Open Schema"
+            exportLabel="Save JSON"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Output'}</button>
         </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import './ToolPage.css';
 
@@ -60,6 +61,16 @@ export default function JwtDecoder() {
         <div>
           <h2>JWT Decoder</h2>
           <p>Safely decode JSON Web Tokens directly in your browser. Tokens are never sent to a server.</p>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <FileActions
+            onImport={(content) => decodeJwt(content.trim())}
+            getExport={() => ({
+              content: JSON.stringify({ header: header ? JSON.parse(header) : null, payload: payload ? JSON.parse(payload) : null }, null, 2),
+              filename: 'jwt-decoded.json',
+              mime: 'application/json;charset=utf-8',
+            })}
+          />
         </div>
       </header>
 

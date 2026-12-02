@@ -3,6 +3,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const TONE_OPTIONS = ['Professional', 'Friendly', 'Concise', 'Detailed', 'Analytical'];
@@ -132,7 +133,13 @@ export default function ImprovePrompts() {
           <h2>Improve Prompts</h2>
           <p>Turn rough prompts into clear, structured, and high-quality prompts for better AI responses.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <FileActions
+            onImport={(content) => setUserPrompt(content)}
+            getExport={() => ({ content: improvedPrompt, filename: 'improved-prompt.md', mime: 'text/markdown;charset=utf-8' })}
+            importLabel="Open Prompt"
+            exportLabel="Save Prompt"
+          />
           <button className="secondary-button flex items-center gap-1.5" onClick={resetDefaults}>
             <RefreshCw size={14} />
             Reset

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import useCollab from '../hooks/useCollab';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import { Play, Trash2 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import './ToolPage.css';
@@ -115,6 +116,27 @@ export default function JSRunner() {
     setLogs([]);
   };
 
+  const handleImport = (content) => {
+    setInputCode(content);
+    if (roomId) sendUpdate(content);
+  };
+
+  const getExport = () => ({ content: inputCode, filename: 'script.js' });
+
+  const downloadLogs = () => {
+    if (!logs.length) return;
+    const text = logs.map((log) => `[${log.type}] ${log.message}`).join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'console-output.txt';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const resources = [
     { title: "MDN: JavaScript Basics", url: "https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/JavaScript_basics" },
     { title: "JS Try/Catch", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/try...catch" }
@@ -128,7 +150,13 @@ export default function JSRunner() {
           <p>Runs JavaScript directly in your browser context. Use Remote Runner for JavaScript (Node.js) execution.</p>
           <p className="text-xs text-[var(--text-muted)] mt-2">Shortcut: Ctrl/Cmd + Enter to run code. Monaco suggestions and tab indentation are enabled.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <FileActions onImport={handleImport} getExport={getExport} importLabel="Open" exportLabel="Save" />
+          {logs.length > 0 && (
+            <button className="secondary-button flex items-center gap-2" onClick={downloadLogs}>
+              Save Output
+            </button>
+          )}
           <button className="secondary-button flex items-center gap-2" onClick={clearLogs}>
             <Trash2 size={16} /> Clear Output
           </button>

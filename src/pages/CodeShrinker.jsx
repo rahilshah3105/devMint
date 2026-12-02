@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 export default function CodeShrinker() {
@@ -8,6 +9,7 @@ export default function CodeShrinker() {
   const [inputCode, setInputCode] = useState('');
   const [outputCode, setOutputCode] = useState('');
   const [removeIndentation, setRemoveIndentation] = useState(false);
+  const [importedName, setImportedName] = useState('');
 
   const processCode = (value, currentTab, shouldRemoveIndent) => {
     setInputCode(value);
@@ -56,6 +58,19 @@ export default function CodeShrinker() {
     navigator.clipboard.writeText(outputCode);
   };
 
+  const handleImport = (content, file) => {
+    processCode(content, tab, removeIndentation);
+    if (file?.name) {
+      // Keep the original filename so Save can round-trip it.
+      setImportedName(file.name);
+    }
+  };
+
+  const getExport = () => ({
+    content: outputCode,
+    filename: importedName ? importedName.replace(/(\.[^.]+)?$/, '.txt') : (tab === 'add' ? 'shrunk.txt' : 'expanded.txt'),
+  });
+
   const resources = [
     { title: "String escaping in JavaScript", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String#escape_sequences" },
     { title: "JSON.stringify for text", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify" }
@@ -68,7 +83,10 @@ export default function CodeShrinker() {
           <h2>Code \\n Shrinker</h2>
           <p>Easily convert your multi-line code/JSON into a single-line string with escaped newlines.</p>
         </div>
-        <button type="button" className="primary-button" onClick={copyToClipboard}>Copy Output</button>
+        <div className="flex gap-2 items-center">
+          <FileActions onImport={handleImport} getExport={getExport} />
+          <button type="button" className="primary-button" onClick={copyToClipboard}>Copy Output</button>
+        </div>
       </header>
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-2">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const fieldStyle = {
@@ -99,7 +100,13 @@ export default function LogAnalyzer() {
           <h2>Log Analyzer</h2>
           <p>Analyze raw logs to identify repeated failures, severity distribution, and stack trace clues.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setLogs(content)}
+            getExport={() => ({ content: report, filename: 'log-analysis.md', mime: 'text/markdown;charset=utf-8' })}
+            importLabel="Open Log"
+            exportLabel="Save Report"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Report'}</button>
         </div>

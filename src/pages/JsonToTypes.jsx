@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 export default function JsonToTypes() {
@@ -41,7 +42,7 @@ export default function JsonToTypes() {
 
       const finalOutput = Object.values(interfaces).join('\n\n');
       setTsOutput(finalOutput || `export type ${rootName} = any;`);
-    } catch (e) {
+    } catch {
       setTsOutput('// Error: Invalid JSON.\n// Please provide valid JSON to generate types.');
     }
   };
@@ -60,6 +61,11 @@ export default function JsonToTypes() {
     navigator.clipboard.writeText(tsOutput);
   };
 
+  const handleImport = (content) => {
+    setJsonInput(content);
+    generateTypes(content, interfaceName);
+  };
+
   const resources = [
     { title: "TypeScript Interfaces", url: "https://www.typescriptlang.org/docs/handbook/interfaces.html" }
   ];
@@ -71,7 +77,11 @@ export default function JsonToTypes() {
           <h2>JSON to TypeScript Types</h2>
           <p>Paste your JSON payload and instantly generate TypeScript interfaces.</p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex gap-2 items-center flex-wrap">
+          <FileActions
+            onImport={handleImport}
+            getExport={() => ({ content: tsOutput, filename: `${interfaceName || 'types'}.ts` })}
+          />
           <input
             type="text"
             className="bg-[rgba(255,255,255,0.05)] text-[var(--text-primary)] border border-[rgba(255,255,255,0.1)] rounded px-3 py-2 text-sm outline-none"

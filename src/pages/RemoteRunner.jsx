@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
+import { ensureExtension } from '../utils/fileUtils';
 import { Play, Terminal as TermIcon, Loader2, Copy, Check } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import './ToolPage.css';
@@ -100,6 +102,14 @@ export default function RemoteRunner() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleImport = (content) => {
+    setCode(content);
+    setOutput('');
+    setErrorMsg('');
+  };
+
+  const getExport = () => ({ content: code, filename: ensureExtension('program', language.id) });
+
   const executeCode = async () => {
     setIsLoading(true);
     setErrorMsg('');
@@ -188,6 +198,7 @@ export default function RemoteRunner() {
             disabled={isLoading}
             options={LANGUAGES.map(lang => ({ value: lang.id, label: `${lang.name} (v${lang.version})` }))}
           />
+          <FileActions onImport={handleImport} getExport={getExport} importLabel="Open" exportLabel="Save" />
           <button
             className={`primary-button run-button flex items-center gap-2 min-w-[120px] justify-center${isLoading ? ' loading' : ''}`}
             onClick={executeCode}

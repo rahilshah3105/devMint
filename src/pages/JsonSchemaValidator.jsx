@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const fieldStyle = {
@@ -97,7 +98,13 @@ export default function JsonSchemaValidator() {
           <h2>JSON Schema Validator</h2>
           <p>Validate request and response payloads against a JSON schema for contract checks.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setPayloadText(content)}
+            getExport={() => ({ content: resultText, filename: 'validation-result.txt' })}
+            importLabel="Open Payload"
+            exportLabel="Save Result"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Result'}</button>
         </div>
@@ -108,7 +115,15 @@ export default function JsonSchemaValidator() {
           <div className="panel-header">Schema & Payload</div>
           <div className="p-4 flex flex-col gap-4">
             <div>
-              <label style={{ display: 'block', marginBottom: 8, color: 'var(--text-secondary)' }}>Schema JSON</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                <label style={{ color: 'var(--text-secondary)' }}>Schema JSON</label>
+                <FileActions
+                  onImport={(content) => setSchemaText(content)}
+                  getExport={() => ({ content: schemaText, filename: 'schema.json', mime: 'application/json;charset=utf-8' })}
+                  importLabel="Open"
+                  exportLabel="Save"
+                />
+              </div>
               <textarea className="code-textarea" style={{ ...fieldStyle, minHeight: 180 }} value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
             </div>
             <div>

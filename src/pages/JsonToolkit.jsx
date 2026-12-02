@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const AUTO_SEARCH_DELAY_MS = 140;
@@ -414,6 +415,10 @@ export default function JsonToolkit() {
           <p>Validate, beautify, and minify JSON safely in your browser.</p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <FileActions
+            onImport={(content) => setInput(content)}
+            getExport={() => ({ content: output || input, filename: 'json-toolkit.json', mime: 'application/json;charset=utf-8' })}
+          />
           <button className="secondary-button" onClick={handleValidate}>Validate</button>
           <button className="secondary-button" onClick={handleFormat}>Beautify</button>
           <button className="secondary-button" onClick={handleMinify}>Minify</button>

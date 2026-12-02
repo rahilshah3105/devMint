@@ -3,6 +3,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const FRAMEWORKS = ['Jest', 'Vitest'];
@@ -74,7 +75,13 @@ export default function UnitTestScaffold() {
           <h2>Unit Test Scaffold</h2>
           <p>Generate quick Jest/Vitest skeletons for functions and React components.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setScenariosText(content)}
+            getExport={() => ({ content: output, filename: `${targetName || 'target'}.test.${framework === 'Vitest' ? 'js' : 'js'}` })}
+            importLabel="Open Scenarios"
+            exportLabel="Save Spec"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Scaffold'}</button>
         </div>

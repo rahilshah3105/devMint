@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { ArrowLeftRight } from 'lucide-react';
 import './ToolPage.css';
@@ -24,7 +24,7 @@ export default function Base64Converter() {
         const decoded = decodeURIComponent(escape(atob(val)));
         setOutput(decoded);
       }
-    } catch (e) {
+    } catch {
       setOutput('Error: Invalid input for chosen operation.');
     }
   };
@@ -51,7 +51,11 @@ export default function Base64Converter() {
           <h2>Base64 Encoder / Decoder</h2>
           <p>Instantly encode text into Base64 format, or decode Base64 back into plain text.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <FileActions
+            onImport={(content) => processConvert(content, mode)}
+            getExport={() => ({ content: output, filename: mode === 'encode' ? 'base64.txt' : 'decoded.txt' })}
+          />
           <button className="secondary-button flex items-center gap-2" onClick={toggleMode}>
             <ArrowLeftRight size={16} /> Switch to {mode === 'encode' ? 'Decode' : 'Encode'}
           </button>

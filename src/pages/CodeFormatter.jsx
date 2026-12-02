@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { AlignLeft, Copy, Check } from 'lucide-react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
+import { ensureExtension, languageFromFilename } from '../utils/fileUtils';
 import CustomSelect from '../components/CustomSelect';
 import { LANGUAGES } from '../utils/constants';
 import { useTheme } from '../contexts/ThemeContext';
@@ -58,6 +60,22 @@ export default function CodeFormatter() {
     }
   };
 
+  const handleImport = (content, file) => {
+    if (editorRef.current) {
+      editorRef.current.setValue(content);
+    }
+    const detected = languageFromFilename(file?.name);
+    if (detected !== 'plaintext') setLanguage(detected);
+  };
+
+  const getExport = () => {
+    if (!editorRef.current) return null;
+    return {
+      content: editorRef.current.getValue(),
+      filename: ensureExtension('formatted', language),
+    };
+  };
+
   const resources = [
     { title: "Prettier Documentation", url: "https://prettier.io/docs/en/" },
     { title: "Monaco Editor Formatting", url: "https://microsoft.github.io/monaco-editor/" }
@@ -76,6 +94,7 @@ export default function CodeFormatter() {
             onChange={(e) => setLanguage(e.target.value)}
             options={LANGUAGES.map(lang => ({ value: lang.id, label: lang.name }))}
           />
+          <FileActions onImport={handleImport} getExport={getExport} />
           <button className="secondary-button flex items-center gap-2" onClick={copyToClipboard}>
             {copied ? <Check size={16} className="text-green-500" /> : <Copy size={16} />}
             {copied ? 'Copied' : 'Copy'}

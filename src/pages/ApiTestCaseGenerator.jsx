@@ -3,6 +3,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -198,7 +199,13 @@ export default function ApiTestCaseGenerator() {
           <h2>API Test Case Generator</h2>
           <p>Create practical API testing artifacts: cURL request, Postman test script, and QA checklist.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setBody(content)}
+            getExport={() => ({ content: generatedOutput, filename: 'api-test-cases.md', mime: 'text/markdown;charset=utf-8' })}
+            importLabel="Open Body"
+            exportLabel="Save Output"
+          />
           <button className="secondary-button" onClick={handleReset}>
             <RefreshCw size={14} style={{ marginRight: 6 }} />
             Reset

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const transforms = [
@@ -138,7 +139,11 @@ export default function StringUtils() {
           <h2>String Utils</h2>
           <p>Transform, convert, and analyze text with one click — case converters, sorters, counters, and more.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => { setInput(content); setActiveTransform(null); setOutput(''); }}
+            getExport={() => ({ content: output, filename: 'string-output.txt' })}
+          />
           <button className="secondary-button" onClick={handleSwap} disabled={!output} title="Use output as new input">
             ↕ Use Output as Input
           </button>

@@ -3,7 +3,9 @@ import { useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import { LANGUAGES } from '../utils/constants';
+import { ensureExtension, languageFromFilename } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
 import './ToolPage.css';
 
@@ -34,6 +36,17 @@ export default function MultiLangEditor() {
     }
   }, [location.search, language]);
 
+  const handleImport = (content, file) => {
+    setCode(content);
+    const detected = languageFromFilename(file?.name);
+    if (detected !== 'plaintext') setLanguage(detected);
+  };
+
+  const getExport = () => ({
+    content: code,
+    filename: ensureExtension('editor', language),
+  });
+
   const resources = [
     { title: "Monaco Editor Supported Languages", url: "https://github.com/microsoft/monaco-editor#documentation" }
   ];
@@ -51,6 +64,7 @@ export default function MultiLangEditor() {
             onChange={(e) => setLanguage(e.target.value)}
             options={LANGUAGES.map(lang => ({ value: lang.id, label: lang.name }))}
           />
+          <FileActions onImport={handleImport} getExport={getExport} />
         </div>
       </header>
 

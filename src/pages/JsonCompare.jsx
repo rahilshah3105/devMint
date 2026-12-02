@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 // ─── Deep diff engine ────────────────────────────────────────────────────────
@@ -329,6 +330,14 @@ export default function JsonCompare() {
             <div style={{ padding: '8px 14px', background: 'rgba(0,0,0,0.15)', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between', width: '100%' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color }}>{label}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <FileActions
+                    onImport={(content) => set(content)}
+                    getExport={() => ({ content: value, filename: `${label.includes('Left') ? 'json-a' : 'json-b'}.json`, mime: 'application/json;charset=utf-8' })}
+                    importLabel="Open"
+                    exportLabel="Save"
+                  />
+                </div>
                 <button
                   onClick={() => copyPanel(value, label)}
                   style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px', borderRadius: 4 }}

@@ -3,7 +3,9 @@ import { useLocation } from 'react-router-dom';
 import { Editor, DiffEditor } from '@monaco-editor/react';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import { LANGUAGES } from '../utils/constants';
+import { ensureExtension } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
 import './ToolPage.css';
 
@@ -60,7 +62,15 @@ export default function DiffChecker() {
       <div className="flex-1 glass-panel rounded-xl overflow-hidden min-h-[400px] flex flex-col">
         <div className="flex flex-1 min-h-[300px] gap-2">
           <div className="monaco-editor-wrapper flex flex-col">
-            <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1 pl-1">Original</div>
+            <div className="flex items-center justify-between gap-2 mb-1 pl-1">
+              <div className="text-xs font-semibold text-[var(--text-secondary)]">Original</div>
+              <FileActions
+                onImport={(content) => setOriginalCode(content)}
+                getExport={() => ({ content: originalCode, filename: ensureExtension('original', language) })}
+                importLabel="Open"
+                exportLabel="Save"
+              />
+            </div>
             <Editor
               height="100%"
               defaultLanguage={language}
@@ -82,7 +92,15 @@ export default function DiffChecker() {
             />
           </div>
           <div className="monaco-editor-wrapper flex flex-col">
-            <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1 pl-1">Modified</div>
+            <div className="flex items-center justify-between gap-2 mb-1 pl-1">
+              <div className="text-xs font-semibold text-[var(--text-secondary)]">Modified</div>
+              <FileActions
+                onImport={(content) => setModifiedCode(content)}
+                getExport={() => ({ content: modifiedCode, filename: ensureExtension('modified', language) })}
+                importLabel="Open"
+                exportLabel="Save"
+              />
+            </div>
             <Editor
               height="100%"
               defaultLanguage={language}

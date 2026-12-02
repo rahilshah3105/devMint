@@ -3,6 +3,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const TYPES = ['feat', 'fix', 'refactor', 'docs', 'test', 'chore'];
@@ -86,7 +87,13 @@ export default function GitPrHelper() {
           <h2>Git Commit & PR Helper</h2>
           <p>Generate conventional commit messages and PR descriptions from your change summary.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setChanges(content)}
+            getExport={() => ({ content: output, filename: 'pr-draft.md', mime: 'text/markdown;charset=utf-8' })}
+            importLabel="Open Notes"
+            exportLabel="Save Draft"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Draft'}</button>
         </div>

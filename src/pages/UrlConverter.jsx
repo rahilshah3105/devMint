@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import ResourceLinks from '../components/ResourceLinks';
+import FileActions from '../components/FileActions';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { ArrowLeftRight } from 'lucide-react';
 import './ToolPage.css';
@@ -22,7 +22,7 @@ export default function UrlConverter() {
       } else {
         setOutput(decodeURIComponent(val));
       }
-    } catch (e) {
+    } catch {
       setOutput('Error: Invalid URL encoding.');
     }
   };
@@ -49,7 +49,11 @@ export default function UrlConverter() {
           <h2>URL Encoder / Decoder</h2>
           <p>Properly encode URL parameters or decode tricky URLs back to readable text.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <FileActions
+            onImport={(content) => processConvert(content, mode)}
+            getExport={() => ({ content: output, filename: mode === 'encode' ? 'url-encoded.txt' : 'url-decoded.txt' })}
+          />
           <button className="secondary-button flex items-center gap-2" onClick={toggleMode}>
             <ArrowLeftRight size={16} /> Switch to {mode === 'encode' ? 'Decode' : 'Encode'}
           </button>

@@ -3,6 +3,7 @@ import { Copy, RefreshCw } from 'lucide-react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
+import FileActions from '../components/FileActions';
 import './ToolPage.css';
 
 const FRAMEWORKS = ['Cypress', 'Playwright'];
@@ -68,7 +69,13 @@ export default function E2EScenarioBuilder() {
           <h2>E2E Scenario Builder</h2>
           <p>Convert test scenarios into starter Cypress/Playwright specs for QA automation.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FileActions
+            onImport={(content) => setScenarioText(content)}
+            getExport={() => ({ content: output, filename: framework === 'Playwright' ? 'e2e.spec.js' : 'e2e.cy.js' })}
+            importLabel="Open Scenarios"
+            exportLabel="Save Spec"
+          />
           <button className="secondary-button" onClick={onReset}><RefreshCw size={14} style={{ marginRight: 6 }} />Reset</button>
           <button className="primary-button" onClick={onCopy}><Copy size={14} style={{ marginRight: 6 }} />{copied ? 'Copied' : 'Copy Spec'}</button>
         </div>

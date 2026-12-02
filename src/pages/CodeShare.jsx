@@ -13,7 +13,6 @@ import {
   FileText,
   Download,
   Upload,
-  Save,
   Image as ImageIcon
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
@@ -64,7 +63,6 @@ export default function CodeShare() {
   const [toast, setToast] = useState(null);
   const [toastHiding, setToastHiding] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [savedFiles, setSavedFiles] = useState([]);
   const [images, setImages] = useState([]);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -159,7 +157,8 @@ export default function CodeShare() {
     }
   }, [navigate]);
 
-  // Trigger loads on parameter changes
+  // Trigger loads on parameter changes. When there is no room in the URL we
+  // keep the workspace restored from localStorage instead of wiping it.
   useEffect(() => {
     if (roomIdFromPath) {
       setRoomId(roomIdFromPath);
@@ -167,10 +166,6 @@ export default function CodeShare() {
     } else {
       setRoomId(null);
       setSyncStatus('local');
-      setTabs([
-        { id: '1', name: 'Notes.txt', content: '// Write or paste anything here...\n', language: 'plaintext' }
-      ]);
-      setActiveTabId('1');
     }
     // Cleanup any lingering timers
     return () => {
@@ -410,7 +405,28 @@ export default function CodeShare() {
     showToast('Image data URL copied.');
   };
 
+  const downloadImage = (image) => {
+    const link = document.createElement('a');
+    link.href = image.dataUrl;
+    link.download = image.name || 'image.png';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Image downloaded.');
+  };
+
   const resetWorkspace = () => {
+    try {
+      localStorage.removeItem('devmint-codeshare-workspace');
+    } catch {
+      // ignore storage errors
+    }
+    setTabs([
+      { id: '1', name: 'Notes.txt', content: '// Write or paste anything here...\n', language: 'plaintext' }
+    ]);
+    setActiveTabId('1');
+    setImages([]);
+    setHasUncopiedChanges(false);
     navigate('/share');
   };
 
@@ -619,8 +635,9 @@ export default function CodeShare() {
                 {images.map((img) => (
                   <div key={img.id} style={{ position: 'relative' }}>
                     <img src={img.dataUrl} alt={img.name} style={{ width: '96px', height: '96px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                    <div style={{ display: 'flex', gap: '4px', marginTop: '4px' }}>
+                    <div style={{ display: 'flex', gap: '4px', marginTop: '4px', flexWrap: 'wrap' }}>
                       <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => copyImageDataUrl(img.dataUrl)}>Copy</button>
+                      <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => downloadImage(img)}>Save</button>
                       <button className="secondary-button" style={{ padding: '2px 6px', fontSize: '0.7rem' }} onClick={() => removeImage(img.id)}>Remove</button>
                     </div>
                   </div>
