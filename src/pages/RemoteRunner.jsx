@@ -491,6 +491,7 @@ export default function RemoteRunner() {
                 fontFamily: 'var(--font-mono)',
                 padding: { top: 16 },
                 scrollBeyondLastLine: false,
+                wordWrap: 'on',
                 smoothScrolling: true,
                 cursorBlinking: 'smooth',
                 renderLineHighlight: 'all',

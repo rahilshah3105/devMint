@@ -4,7 +4,8 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import AdBanner from './AdBanner';
-import { SponsorCard, DonateCard, CookieConsent } from '../mint-ui';
+import { SponsorCard, CookieConsent } from '../mint-ui';
+// import { DonateCard } from '../mint-ui'; // Donate section temporarily disabled
 import { SEO_BY_PATH } from '../utils/seo';
 import './Layout.css';
 
@@ -433,13 +434,13 @@ export default function Layout() {
 
         {/* Support and sponsor — labelled, fixed-height, never overlay the tool */}
         <div className="mint-container" style={{ paddingBottom: 24 }}>
-          <div className="mint-grid mint-grid-2">
+          <div className="mint-grid">
             <SponsorCard
               title="Reach developers who ship"
               description="DevMint is used by developers for formatting, diffing, JSON work and code sharing. Sponsor placements stay useful and clearly labelled."
               cta="Ask about placement"
             />
-            <DonateCard compact />
+            {/* <DonateCard compact /> — donate section temporarily disabled */}
           </div>
         </div>
 

@@ -12,16 +12,33 @@
 
 .tool-header {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 16px;
   align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
 }
 
-@media (min-width: 768px) {
-  .tool-header {
-    flex-direction: row;
-    justify-content: space-between;
-    gap: 0;
+/* Keep the title readable at every width instead of letting the action
+   buttons squeeze it into a tall narrow column (the tablet breakpoint bug). */
+.tool-header > :first-child {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
+.tool-header > .flex {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .tool-header > .flex {
+    justify-content: flex-start;
   }
 }
 
@@ -269,11 +286,13 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   background: rgba(0,0,0,0.2);
   padding: 4px;
   border-radius: 8px;
   width: fit-content;
+  max-width: 100%;
 }
 
 .tab-btn {

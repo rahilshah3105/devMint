@@ -123,6 +123,7 @@ export default function CodeFormatter() {
             cursorBlinking: 'smooth',
             cursorSmoothCaretAnimation: 'on',
             formatOnPaste: true,
+            wordWrap: 'on',
             fixedOverflowWidgets: false,
             scrollbar: {
               alwaysConsumeMouseWheel: false

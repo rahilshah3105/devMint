@@ -363,7 +363,7 @@ export default function JsonCompare() {
       {/* Diff output */}
       {!hasErrors && diffs.length > 0 && (
         view === 'tree' ? (
-          <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 12, overflow: 'auto', padding: '12px 8px', minHeight: 200 }}>
+          <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 12, overflowY: 'auto', overflowX: 'hidden', padding: '12px 8px', minHeight: 200 }}>
             <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)', padding: '0 12px', marginBottom: 8 }}>
               Diff Tree
             </div>
@@ -373,18 +373,18 @@ export default function JsonCompare() {
           </div>
         ) : (
           /* Side by side line diff */
-          <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 12, overflow: 'auto', minHeight: 200 }}>
+          <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 12, overflowY: 'auto', overflowX: 'hidden', minHeight: 200 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', height: '100%' }}>
               {/* Left header */}
               <div style={{ padding: '8px 14px', background: 'rgba(59,130,246,0.08)', borderBottom: '1px solid var(--border-light)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#3b82f6', letterSpacing: '0.07em', borderRight: '1px solid var(--border-light)' }}>JSON A</div>
               <div style={{ padding: '8px 14px', background: 'rgba(139,92,246,0.08)', borderBottom: '1px solid var(--border-light)', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#8b5cf6', letterSpacing: '0.07em' }}>JSON B</div>
               {sideBySide.map((row, i) => (
                 <>
-                  <div key={`l${i}`} style={{ padding: '1px 14px', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', whiteSpace: 'pre', background: row.diff ? 'rgba(239,68,68,0.07)' : 'transparent', borderRight: '1px solid var(--border-light)', color: row.diff ? '#fca5a5' : 'var(--text-secondary)', lineHeight: 1.7, borderBottom: '1px solid rgba(128,128,128,0.04)' }}>
+                  <div key={`l${i}`} style={{ padding: '1px 14px', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word', minWidth: 0, background: row.diff ? 'rgba(239,68,68,0.07)' : 'transparent', borderRight: '1px solid var(--border-light)', color: row.diff ? '#fca5a5' : 'var(--text-secondary)', lineHeight: 1.7, borderBottom: '1px solid rgba(128,128,128,0.04)' }}>
                     <span style={{ color: 'var(--text-muted)', marginRight: 12, userSelect: 'none', fontSize: '0.68rem' }}>{i + 1}</span>
                     {row.left}
                   </div>
-                  <div key={`r${i}`} style={{ padding: '1px 14px', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', whiteSpace: 'pre', background: row.diff ? 'rgba(16,185,129,0.07)' : 'transparent', color: row.diff ? '#6ee7b7' : 'var(--text-secondary)', lineHeight: 1.7, borderBottom: '1px solid rgba(128,128,128,0.04)' }}>
+                  <div key={`r${i}`} style={{ padding: '1px 14px', fontFamily: 'var(--font-mono)', fontSize: '0.78rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word', minWidth: 0, background: row.diff ? 'rgba(16,185,129,0.07)' : 'transparent', color: row.diff ? '#6ee7b7' : 'var(--text-secondary)', lineHeight: 1.7, borderBottom: '1px solid rgba(128,128,128,0.04)' }}>
                     <span style={{ color: 'var(--text-muted)', marginRight: 12, userSelect: 'none', fontSize: '0.68rem' }}>{i + 1}</span>
                     {row.right}
                   </div>

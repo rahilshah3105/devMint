@@ -38,11 +38,12 @@
 .editor-tabs-container {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   background: rgba(0, 0, 0, 0.25);
   border-bottom: 1px solid var(--border-light);
   padding: 8px 12px 0 12px;
   gap: 4px;
-  overflow-x: auto;
+  min-width: 0;
 }
 
 .editor-tab {

@@ -81,6 +81,7 @@ export default function MultiLangEditor() {
             fontFamily: 'var(--font-mono)',
             padding: { top: 16 },
             scrollBeyondLastLine: false,
+            wordWrap: 'on',
             smoothScrolling: true,
             cursorBlinking: 'smooth',
             fixedOverflowWidgets: false,

@@ -180,7 +180,9 @@
   background: var(--bg-card);
   border: 1px solid var(--border-focus);
   border-radius: 10px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  word-break: break-word;
   min-height: 200px !important;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
   animation: slideDown 0.2s ease;

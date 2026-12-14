@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node ../mint-ui/scripts/smoke.mjs"
+    "test": "node ../mintkit/packages/mint-ui/scripts/smoke.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

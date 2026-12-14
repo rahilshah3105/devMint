@@ -352,7 +352,7 @@ function DetailPanel({ snippet, onClose }) {
       </div>
 
       {/* Code viewer */}
-      <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 10, overflow: 'auto', padding: '14px 16px', minHeight: 0 }}>
+      <div className="glass-panel custom-scrollbar" style={{ flex: 1, borderRadius: 10, overflowY: 'auto', overflowX: 'hidden', padding: '14px 16px', minHeight: 0 }}>
         <pre
           style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', lineHeight: 1.65, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
           dangerouslySetInnerHTML={{ __html: highlighted }}

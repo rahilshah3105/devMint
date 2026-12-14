@@ -84,6 +84,7 @@ export default function DiffChecker() {
                 fontFamily: 'var(--font-mono)',
                 padding: { top: 16 },
                 scrollBeyondLastLine: false,
+                wordWrap: 'on',
                 fixedOverflowWidgets: false,
                 scrollbar: {
                   alwaysConsumeMouseWheel: false
@@ -114,6 +115,7 @@ export default function DiffChecker() {
                 fontFamily: 'var(--font-mono)',
                 padding: { top: 16 },
                 scrollBeyondLastLine: false,
+                wordWrap: 'on',
                 fixedOverflowWidgets: false,
                 scrollbar: {
                   alwaysConsumeMouseWheel: false
@@ -138,6 +140,7 @@ export default function DiffChecker() {
               fontFamily: 'var(--font-mono)',
               padding: { top: 16 },
               scrollBeyondLastLine: false,
+              wordWrap: 'on',
               fixedOverflowWidgets: false,
               scrollbar: {
                 alwaysConsumeMouseWheel: false
