@@ -11,11 +11,11 @@
 
 export const ALL_APPS = [
   {
-    name: 'DevMint',
-    url: 'https://devmint-tools.vercel.app/',
+    name: 'ToolTrove',
+    url: 'https://mintkit.onrender.com/',
     localUrl: 'http://localhost:5184/',
-    description: '50+ developer utilities: formatters, JSON tools, regex, JWT, hashes, runners and converters.',
-    tag: 'Developer tools',
+    description: '250+ developer utilities: formatters, JSON tools, regex, JWT, hashes, runners and converters.',
+    tag: 'All in one tools',
     theme: 'developer-tools',
     color: '#8b5cf6',
     iconKey: 'code',
@@ -123,7 +123,7 @@ export function isLocalAppEnvironment() {
 }
 
 const SUBDOMAINS = {
-  DevMint: 'devmint',
+  ToolTrove: 'tooltrove',
   PassGen: 'passgen',
   TaskMint: 'taskmint',
   TextMint: 'textmint',
