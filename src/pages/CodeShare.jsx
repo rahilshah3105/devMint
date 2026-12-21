@@ -13,7 +13,10 @@ import {
   FileText,
   Download,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Clock,
+  ShieldOff,
+  AlertTriangle
 } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { LANGUAGES } from '../utils/constants';
@@ -84,6 +87,13 @@ export default function CodeShare() {
   const [isLoading, setIsLoading] = useState(false);
   const [images, setImages] = useState(() => (Array.isArray(savedWorkspace?.images) ? savedWorkspace.images : []));
   const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [expiresIn, setExpiresIn] = useState(() => savedWorkspace?.expiresIn || 'infinite');
+  const [expiresAt, setExpiresAt] = useState(null);
+  const [roomError, setRoomError] = useState(null);
+  const [shareLimitCount, setShareLimitCount] = useState(0); // 0 = all files
+  const [selectedTabIds, setSelectedTabIds] = useState(null); // null = all
+  const [selectedImageIds, setSelectedImageIds] = useState(null); // null = all
+  const [sharePanelOpen, setSharePanelOpen] = useState(false);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -94,21 +104,26 @@ export default function CodeShare() {
   const saveTimeoutRef = useRef(null);
   const tabsRef = useRef(tabs);
   const activeTabIdRef = useRef(activeTabId);
+  const imagesRef = useRef(images);
+  const expiresInRef = useRef(expiresIn);
 
   // Maintain refs of state for the polling timer to prevent resetting interval
   useEffect(() => {
     tabsRef.current = tabs;
     activeTabIdRef.current = activeTabId;
-  }, [tabs, activeTabId]);
+    imagesRef.current = images;
+    expiresInRef.current = expiresIn;
+  }, [tabs, activeTabId, images, expiresIn]);
 
-  // Persist the workspace locally so a reload keeps the user's tabs/images.
+  // Persist the workspace locally so a reload keeps the user's tabs/images until deleted.
   useEffect(() => {
+    if (roomId) return;
     try {
-      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ tabs, activeTabId, images }));
+      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ tabs, activeTabId, images, expiresIn }));
     } catch (err) {
       console.warn('Failed to save workspace:', err);
     }
-  }, [tabs, activeTabId, images]);
+  }, [tabs, activeTabId, images, expiresIn, roomId]);
 
   // Toast notifier helper with smooth entry and exit animation
   const showToast = (message) => {
@@ -137,31 +152,53 @@ export default function CodeShare() {
     return result;
   };
 
-  // Load shared room from server when ID param is present
+  // Load shared room from server (or portable #s= hash) when ID param is present
   const loadRoom = useCallback(async (id) => {
     setIsLoading(true);
+    setRoomError(null);
     try {
-      const res = await fetch(`/api/share?id=${id}`);
+      // Check for portable snapshot hash (#s=...) first if server has no record
+      const hashMatch = window.location.hash.match(/#s=([^&]+)/);
+      const res = await fetch(`/api/share?id=${encodeURIComponent(id)}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.tabs && data.tabs.length > 0) {
+        if (Array.isArray(data.tabs) && data.tabs.length > 0) {
           setTabs(data.tabs);
           setActiveTabId(data.activeTabId || data.tabs[0].id);
-          setSyncStatus('synced');
+        }
+        if (Array.isArray(data.images)) {
+          setImages(data.images);
+        }
+        setExpiresIn(data.expiresIn || 'infinite');
+        setExpiresAt(data.expiresAt || null);
+        setSyncStatus('synced');
+      } else if (hashMatch) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(hashMatch[1]))));
+          if (Array.isArray(decoded.tabs) && decoded.tabs.length > 0) {
+            setTabs(decoded.tabs);
+            setActiveTabId(decoded.activeTabId || decoded.tabs[0].id);
+          }
+          if (Array.isArray(decoded.images)) setImages(decoded.images);
+          setSyncStatus('local');
+          showToast('Loaded from portable share snapshot.');
+        } catch {
+          setRoomError(res.status === 410 ? 'expired' : 'not_found');
+          setSyncStatus('error');
         }
       } else {
-        showToast('Room not found. Starting a new workspace.');
-        setSyncStatus('local');
-        navigate('/', { replace: true });
+        setRoomError(res.status === 410 ? 'expired' : 'not_found');
+        setSyncStatus('error');
       }
     } catch (err) {
       console.error('loadRoom error:', err);
       setSyncStatus('error');
+      setRoomError('network');
       showToast('Failed to connect to share database.');
     } finally {
       setIsLoading(false);
     }
-  }, [navigate]);
+  }, []);
 
   // Trigger loads on parameter changes. When there is no room in the URL we
   // keep the workspace restored from localStorage instead of wiping it.
@@ -183,7 +220,7 @@ export default function CodeShare() {
 
   // Polling Effect (Runs only in active shared room)
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || roomError) return;
 
     const pollInterval = setInterval(async () => {
       // Lock sync if user is typing or edited recently (2s idle lock)
@@ -192,23 +229,40 @@ export default function CodeShare() {
       }
 
       try {
-        const res = await fetch(`/api/share?id=${roomId}`);
+        const res = await fetch(`/api/share?id=${encodeURIComponent(roomId)}`);
+        if (res.status === 404 || res.status === 410) {
+          setRoomError(res.status === 410 ? 'expired' : 'not_found');
+          setSyncStatus('error');
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
+          let updated = false;
           if (data.tabs && data.tabs.length > 0) {
             const localSerialized = JSON.stringify(tabsRef.current);
             const remoteSerialized = JSON.stringify(data.tabs);
-
             if (localSerialized !== remoteSerialized) {
               setTabs(data.tabs);
-              setHasUncopiedChanges(true);
-              showToast('Collaborator updated the workspace content!');
+              updated = true;
             }
             if (data.activeTabId && data.activeTabId !== activeTabIdRef.current) {
               setActiveTabId(data.activeTabId);
             }
-            setSyncStatus('synced');
           }
+          if (Array.isArray(data.images)) {
+            const localImg = JSON.stringify(imagesRef.current);
+            const remoteImg = JSON.stringify(data.images);
+            if (localImg !== remoteImg) {
+              setImages(data.images);
+              updated = true;
+            }
+          }
+          if (data.expiresAt !== undefined) setExpiresAt(data.expiresAt);
+          if (updated) {
+            setHasUncopiedChanges(true);
+            showToast('Collaborator updated the shared files!');
+          }
+          setSyncStatus('synced');
         }
       } catch (err) {
         console.warn('Sync poll connection error:', err);
@@ -216,11 +270,11 @@ export default function CodeShare() {
     }, 3000); // 3-second intervals
 
     return () => clearInterval(pollInterval);
-  }, [roomId]);
+  }, [roomId, roomError]);
 
   // Debounced autosave back to database
-  const triggerSave = useCallback((currentTabs, currentActiveId) => {
-    if (!roomId) return;
+  const triggerSave = useCallback((currentTabs, currentActiveId, currentImages) => {
+    if (!roomId || roomError) return;
     setSyncStatus('syncing');
 
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
@@ -232,11 +286,18 @@ export default function CodeShare() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: roomId,
-            data: { tabs: currentTabs, activeTabId: currentActiveId }
+            expiresIn: expiresInRef.current,
+            data: {
+              tabs: currentTabs,
+              activeTabId: currentActiveId,
+              images: currentImages ?? imagesRef.current,
+            }
           })
         });
 
         if (res.ok) {
+          const json = await res.json();
+          if (json.expiresAt !== undefined) setExpiresAt(json.expiresAt);
           setSyncStatus('synced');
         } else {
           setSyncStatus('error');
@@ -246,7 +307,7 @@ export default function CodeShare() {
         setSyncStatus('error');
       }
     }, 800); // 800ms debounce
-  }, [roomId]);
+  }, [roomId, roomError]);
 
   // Workspace Actions
   const addTab = () => {
@@ -295,30 +356,52 @@ export default function CodeShare() {
   };
 
   // Generation & Sharing Handlers
+  const getSharedSubset = () => {
+    let tabsToShare = selectedTabIds ? tabs.filter((t) => selectedTabIds.includes(t.id)) : tabs;
+    let imagesToShare = selectedImageIds ? images.filter((i) => selectedImageIds.includes(i.id)) : images;
+    if (shareLimitCount > 0) {
+      tabsToShare = tabsToShare.slice(0, shareLimitCount);
+      const remaining = Math.max(0, shareLimitCount - tabsToShare.length);
+      imagesToShare = imagesToShare.slice(0, remaining);
+    }
+    if (!tabsToShare.length) tabsToShare = [tabs[0]];
+    return {
+      tabsToShare,
+      imagesToShare,
+      activeId: tabsToShare.some((t) => t.id === activeTabId) ? activeTabId : tabsToShare[0].id,
+    };
+  };
+
   const createShareLink = async () => {
-    if (roomId) {
+    if (roomId && !roomError) {
       copyLinkToClipboard();
       return;
     }
 
     setSyncStatus('syncing');
     const newId = generateRoomId();
+    const { tabsToShare, imagesToShare, activeId } = getSharedSubset();
     try {
       const res = await fetch('/api/share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: newId,
-          data: { tabs, activeTabId }
+          expiresIn,
+          data: { tabs: tabsToShare, activeTabId: activeId, images: imagesToShare }
         })
       });
 
       if (res.ok) {
+        const json = await res.json();
         setRoomId(newId);
+        setRoomError(null);
+        setExpiresAt(json.expiresAt || null);
         setSyncStatus('synced');
+        setSharePanelOpen(false);
         navigate(`/share/${newId}`, { replace: true });
         copyLinkToClipboard(newId);
-        showToast('Shared workspace created! Link copied to clipboard.');
+        showToast(`Shared ${tabsToShare.length + imagesToShare.length} file(s)! Link copied.`);
       } else {
         setSyncStatus('error');
         showToast('Failed to create shared link. Please try again.');
@@ -328,6 +411,51 @@ export default function CodeShare() {
       setSyncStatus('error');
       showToast('Error connecting to sharing endpoint.');
     }
+  };
+
+  const stopSharing = async () => {
+    if (!roomId) return;
+    try {
+      await fetch(`/api/share?id=${encodeURIComponent(roomId)}`, { method: 'DELETE' });
+    } catch {
+      // ignore network error while clearing local share state
+    }
+    setRoomId(null);
+    setRoomError(null);
+    setExpiresAt(null);
+    setSyncStatus('local');
+    navigate('/share', { replace: true });
+    showToast('Sharing stopped. Your local files remain saved.');
+  };
+
+  const copyPortableSnapshot = () => {
+    const { tabsToShare, imagesToShare, activeId } = getSharedSubset();
+    const payload = { tabs: tabsToShare, activeTabId: activeId, images: imagesToShare.slice(0, 2) };
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    const id = roomId || generateRoomId();
+    const url = `${window.location.origin}/share/${id}#s=${encoded}`;
+    navigator.clipboard.writeText(url);
+    showToast('Portable snapshot link copied (works even offline/serverless)!');
+  };
+
+  const downloadAllFiles = () => {
+    tabs.forEach((tab, idx) => {
+      setTimeout(() => {
+        const blob = new Blob([tab.content || ''], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = tab.name || `file-${idx + 1}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }, idx * 120);
+    });
+    images.forEach((img, idx) => {
+      setTimeout(() => downloadImage(img), (tabs.length + idx) * 120);
+    });
+    showToast(`Downloading ${tabs.length + images.length} file(s)...`);
   };
 
   const copyLinkToClipboard = (idToUse) => {
@@ -407,7 +535,11 @@ export default function CodeShare() {
           name: file.name,
           dataUrl: String(reader.result || ''),
         };
-        setImages((prev) => [...prev, image]);
+        setImages((prev) => {
+          const next = [...prev, image];
+          triggerSave(tabsRef.current, activeTabIdRef.current, next);
+          return next;
+        });
       };
       reader.readAsDataURL(file);
     });
@@ -426,7 +558,11 @@ export default function CodeShare() {
   };
 
   const removeImage = (id) => {
-    setImages((prev) => prev.filter((img) => img.id !== id));
+    setImages((prev) => {
+      const next = prev.filter((img) => img.id !== id);
+      triggerSave(tabsRef.current, activeTabIdRef.current, next);
+      return next;
+    });
   };
 
   const copyImageDataUrl = (dataUrl) => {
@@ -511,14 +647,30 @@ export default function CodeShare() {
           </div>
           <p>Create a shared live workspace. Edit notes, formats, or codes together. Changes save and sync automatically.</p>
         </div>
-        <div className="flex gap-2 relative z-20">
+        <div className="flex flex-wrap gap-2 relative z-20">
           <button className="secondary-button flex items-center gap-2" onClick={resetWorkspace}>
             New Workspace
           </button>
-          <button className="primary-button flex items-center gap-2" onClick={createShareLink}>
-            {copied ? <Check size={16} /> : (roomId ? <Copy size={16} /> : <Share2 size={16} />)}
-            {roomId ? (copied ? 'Copied' : 'Copy Link') : 'Create Share Link'}
+          <button className="secondary-button flex items-center gap-2" onClick={() => setSharePanelOpen((v) => !v)}>
+            <Clock size={16} />
+            Share Options
           </button>
+          {tabs.length + images.length > 0 && (
+            <button className="secondary-button flex items-center gap-2" onClick={downloadAllFiles}>
+              <Download size={16} />
+              Download All ({tabs.length + images.length})
+            </button>
+          )}
+          <button className="primary-button flex items-center gap-2" onClick={createShareLink}>
+            {copied ? <Check size={16} /> : (roomId && !roomError ? <Copy size={16} /> : <Share2 size={16} />)}
+            {roomId && !roomError ? (copied ? 'Copied' : 'Copy Link') : 'Create Share Link'}
+          </button>
+          {roomId && !roomError && (
+            <button className="secondary-button flex items-center gap-2" onClick={stopSharing} title="Stop sharing and revoke this link">
+              <ShieldOff size={16} />
+              Stop Sharing
+            </button>
+          )}
 
           {roomId && (
             <MintMenu
@@ -549,6 +701,119 @@ export default function CodeShare() {
           )}
         </div>
       </header>
+
+      {/* Room error banner (never silently redirect away from /share/:id) */}
+      {roomError && (
+        <div className="glass-panel p-4 mb-4 flex flex-wrap items-center justify-between gap-3 border border-amber-500/40">
+          <div className="flex items-center gap-3">
+            <AlertTriangle size={20} className="text-amber-400 shrink-0" />
+            <div>
+              <strong>
+                {roomError === 'expired'
+                  ? 'This share link has expired.'
+                  : 'This shared workspace could not be found.'}
+              </strong>
+              <p className="text-sm text-[var(--text-secondary)] m-0">
+                The owner may have stopped sharing it, or the link expired. You can start a new workspace or create a fresh share link below.
+              </p>
+            </div>
+          </div>
+          <button className="primary-button" onClick={resetWorkspace}>Start New Workspace</button>
+        </div>
+      )}
+
+      {/* Share Options Panel (Expiry, File Count Limit, Selective File Picker) */}
+      {sharePanelOpen && (
+        <div className="glass-panel p-4 mb-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-sm font-medium flex items-center gap-2">
+                <Clock size={14} /> Link Expiry:
+                <select
+                  className="rename-input"
+                  style={{ width: 'auto', minWidth: '170px' }}
+                  value={expiresIn}
+                  onChange={(e) => {
+                    setExpiresIn(e.target.value);
+                    if (roomId && !roomError) triggerSave(tabs, activeTabId, images);
+                  }}
+                >
+                  <option value="infinite">Infinite (Until I stop)</option>
+                  <option value="1h">1 Hour</option>
+                  <option value="24h">24 Hours</option>
+                  <option value="7d">7 Days</option>
+                  <option value="30d">30 Days</option>
+                </select>
+              </label>
+
+              <label className="text-sm font-medium flex items-center gap-2">
+                Max files to share:
+                <input
+                  type="number"
+                  min={0}
+                  max={tabs.length + images.length}
+                  value={shareLimitCount}
+                  onChange={(e) => setShareLimitCount(Math.max(0, Number(e.target.value) || 0))}
+                  className="rename-input"
+                  style={{ width: '80px' }}
+                  title="0 = share all selected files"
+                />
+                <span className="text-xs text-[var(--text-secondary)]">(0 = all)</span>
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <button className="secondary-button" onClick={copyPortableSnapshot}>
+                Copy Portable Snapshot Link
+              </button>
+              <button className="primary-button" onClick={createShareLink}>
+                {roomId && !roomError ? 'Update & Copy Link' : 'Share Selected'}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 items-center text-xs">
+            <span className="font-medium text-[var(--text-secondary)]">Select files:</span>
+            {tabs.map((t) => {
+              const checked = !selectedTabIds || selectedTabIds.includes(t.id);
+              return (
+                <label key={t.id} className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-color)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const base = selectedTabIds || tabs.map((x) => x.id);
+                      setSelectedTabIds(e.target.checked ? [...new Set([...base, t.id])] : base.filter((id) => id !== t.id));
+                    }}
+                  />
+                  <span>{t.name}</span>
+                </label>
+              );
+            })}
+            {images.map((img) => {
+              const checked = !selectedImageIds || selectedImageIds.includes(img.id);
+              return (
+                <label key={img.id} className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-color)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const base = selectedImageIds || images.map((x) => x.id);
+                      setSelectedImageIds(e.target.checked ? [...new Set([...base, img.id])] : base.filter((id) => id !== img.id));
+                    }}
+                  />
+                  <span>{img.name}</span>
+                </label>
+              );
+            })}
+          </div>
+          {expiresAt && (
+            <div className="text-xs text-[var(--text-secondary)]">
+              Current link expires: {new Date(expiresAt).toLocaleString()}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Workspace Layout */}
       <div className="share-layout flex-1">

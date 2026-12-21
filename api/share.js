@@ -1,115 +1,209 @@
-// Serverless API for sharing notebook rooms on Vercel
-// GET /api/share?id={id} - Retrieves room data
-// POST /api/share - Saves room data (body: { id: string, data: any })
+import fs from 'node:fs';
+import path from 'node:path';
+
+// Serverless API for sharing notebook rooms & files on Vercel
+// GET    /api/share?id={id} - Retrieves room data
+// POST   /api/share         - Saves/updates room data (body: { id, data, expiresIn?, ownerToken? })
+// DELETE /api/share?id={id} - Stops sharing / revokes room
+
+const TMP_DIR = '/tmp/devmint-shares';
+
+const EXPIRY_SECONDS = {
+  '1h': 3600,
+  '24h': 86400,
+  '7d': 7 * 86400,
+  '30d': 30 * 86400,
+  infinite: 0,
+};
+
+function getKvConfig() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url, token } : null;
+}
+
+function safeId(raw) {
+  return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+}
+
+function readTmpRoom(id) {
+  try {
+    const file = path.join(TMP_DIR, `${id}.json`);
+    if (!fs.existsSync(file)) return null;
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function writeTmpRoom(id, payload) {
+  try {
+    if (!fs.existsSync(TMP_DIR)) fs.mkdirSync(TMP_DIR, { recursive: true });
+    fs.writeFileSync(path.join(TMP_DIR, `${id}.json`), JSON.stringify(payload), 'utf8');
+  } catch {
+    // ignore /tmp write errors on read-only environments
+  }
+}
+
+function deleteTmpRoom(id) {
+  try {
+    const file = path.join(TMP_DIR, `${id}.json`);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  } catch {
+    // ignore
+  }
+}
+
+function isExpired(record) {
+  if (!record || !record.expiresAt) return false;
+  return Date.now() > Number(record.expiresAt);
+}
 
 export default async function handler(req, res) {
-  // CORS Headers
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Share-Token');
+  res.setHeader('Cache-Control', 'no-store');
 
-  // Handle preflight OPTIONS request
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }
 
-  const { KV_REST_API_URL, KV_REST_API_TOKEN } = process.env;
-
-  // Initialize a global memory cache as fallback
-  // Node globals are kept warm across lambda instances in Vercel as long as the container is reused.
+  const kv = getKvConfig();
   if (!global.shareRooms) {
     global.shareRooms = new Map();
   }
 
-  // GET Request: Fetch room contents
+  // GET: Fetch shared room
   if (req.method === 'GET') {
-    const { id } = req.query;
+    const id = safeId(req.query?.id);
     if (!id) {
       return res.status(400).json({ error: 'Missing id parameter' });
     }
 
-    if (KV_REST_API_URL && KV_REST_API_TOKEN) {
+    if (kv) {
       try {
-        const fetchUrl = `${KV_REST_API_URL}/get/share:${id}`;
-        const response = await fetch(fetchUrl, {
-          headers: {
-            Authorization: `Bearer ${KV_REST_API_TOKEN}`
-          }
+        const response = await fetch(`${kv.url}/get/share:${id}`, {
+          headers: { Authorization: `Bearer ${kv.token}` },
         });
-
-        if (!response.ok) {
-          throw new Error(`KV REST error: ${response.statusText}`);
-        }
-
+        if (!response.ok) throw new Error(`KV REST error: ${response.statusText}`);
         const result = await response.json();
-        // Upstash / Vercel KV response format: { result: "stringified_value" }
-        if (result && result.result) {
-          const roomData = JSON.parse(result.result);
-          return res.status(200).json(roomData);
-        } else {
-          return res.status(404).json({ error: 'Room not found' });
+        if (!result?.result) {
+          return res.status(404).json({ error: 'Share link not found or stopped by owner' });
         }
+        const record = JSON.parse(result.result);
+        if (isExpired(record)) {
+          await fetch(`${kv.url}/del/share:${id}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${kv.token}` },
+          }).catch(() => {});
+          return res.status(410).json({ error: 'Share link has expired' });
+        }
+        return res.status(200).json(record);
       } catch (err) {
         return res.status(500).json({ error: 'Database fetch failed', details: err.message });
       }
-    } else {
-      // Memory cache fallback
-      const room = global.shareRooms.get(id);
-      if (room) {
-        return res.status(200).json(room);
-      } else {
-        return res.status(404).json({ error: 'Room not found' });
-      }
     }
+
+    const record = global.shareRooms.get(id) || readTmpRoom(id);
+    if (!record) {
+      return res.status(404).json({ error: 'Share link not found or stopped by owner' });
+    }
+    if (isExpired(record)) {
+      global.shareRooms.delete(id);
+      deleteTmpRoom(id);
+      return res.status(410).json({ error: 'Share link has expired' });
+    }
+    global.shareRooms.set(id, record);
+    return res.status(200).json(record);
   }
 
-  // POST Request: Save/Update room contents
+  // POST: Create or live-update shared room
   if (req.method === 'POST') {
     try {
-      // Support both stringified and parsed bodies
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      const { id, data } = body;
+      const id = safeId(body?.id);
+      const data = body?.data;
+      const expiresIn = body?.expiresIn || 'infinite';
+      const ownerToken = body?.ownerToken || null;
 
       if (!id || !data) {
         return res.status(400).json({ error: 'Missing id or data in body' });
       }
 
-      if (KV_REST_API_URL && KV_REST_API_TOKEN) {
+      const ttlSeconds = Object.prototype.hasOwnProperty.call(EXPIRY_SECONDS, expiresIn)
+        ? EXPIRY_SECONDS[expiresIn]
+        : 0;
+      const expiresAt = ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null;
+
+      const payload = {
+        ...data,
+        id,
+        expiresIn,
+        expiresAt,
+        ownerToken: ownerToken || undefined,
+        updatedAt: Date.now(),
+      };
+
+      if (kv) {
         try {
-          const fetchUrl = `${KV_REST_API_URL}/set/share:${id}`;
-          const setResponse = await fetch(fetchUrl, {
+          const setResponse = await fetch(`${kv.url}/set/share:${id}`, {
             method: 'POST',
             headers: {
-              Authorization: `Bearer ${KV_REST_API_TOKEN}`,
-              'Content-Type': 'application/json'
+              Authorization: `Bearer ${kv.token}`,
+              'Content-Type': 'application/json',
             },
-            body: JSON.stringify(JSON.stringify(data))
+            body: JSON.stringify(JSON.stringify(payload)),
           });
+          if (!setResponse.ok) throw new Error(`KV set error: ${setResponse.statusText}`);
 
-          if (!setResponse.ok) {
-            throw new Error(`KV set error: ${setResponse.statusText}`);
+          if (ttlSeconds > 0) {
+            await fetch(`${kv.url}/expire/share:${id}/${ttlSeconds}`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${kv.token}` },
+            });
+          } else {
+            await fetch(`${kv.url}/persist/share:${id}`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${kv.token}` },
+            }).catch(() => {});
           }
-
-          // Set key expiration to 30 days (2592000 seconds) so old shares are cleaned up
-          await fetch(`${KV_REST_API_URL}/expire/share:${id}/2592000`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${KV_REST_API_TOKEN}`
-            }
-          });
-
-          return res.status(200).json({ ok: true, source: 'kv' });
+          return res.status(200).json({ ok: true, source: 'kv', expiresAt, updatedAt: payload.updatedAt });
         } catch (kvErr) {
           return res.status(500).json({ error: 'Failed saving to KV', details: kvErr.message });
         }
-      } else {
-        // Memory cache fallback
-        global.shareRooms.set(id, data);
-        return res.status(200).json({ ok: true, source: 'memory' });
       }
+
+      global.shareRooms.set(id, payload);
+      writeTmpRoom(id, payload);
+      return res.status(200).json({ ok: true, source: 'memory', expiresAt, updatedAt: payload.updatedAt });
     } catch (err) {
       return res.status(500).json({ error: 'Internal Server Error', details: err.message });
     }
+  }
+
+  // DELETE: Stop sharing / revoke room
+  if (req.method === 'DELETE') {
+    const id = safeId(req.query?.id);
+    if (!id) {
+      return res.status(400).json({ error: 'Missing id parameter' });
+    }
+
+    if (kv) {
+      try {
+        await fetch(`${kv.url}/del/share:${id}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${kv.token}` },
+        });
+        return res.status(200).json({ ok: true, revoked: true });
+      } catch (err) {
+        return res.status(500).json({ error: 'Failed to stop sharing', details: err.message });
+      }
+    }
+
+    global.shareRooms.delete(id);
+    deleteTmpRoom(id);
+    return res.status(200).json({ ok: true, revoked: true });
   }
 
   return res.status(405).json({ error: `Method ${req.method} not allowed` });
