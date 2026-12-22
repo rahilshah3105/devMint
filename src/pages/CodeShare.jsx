@@ -99,6 +99,7 @@ export default function CodeShare() {
 
   // Refs for polling & sync locks
   const lastEditTimeRef = useRef(0);
+  const justCreatedRoomRef = useRef(null);
   const toastTimeoutRef = useRef(null);
   const toastHidingTimeoutRef = useRef(null);
   const saveTimeoutRef = useRef(null);
@@ -152,15 +153,54 @@ export default function CodeShare() {
     return result;
   };
 
+  // Helper to restore shared workspace from portable #s= hash
+  const restoreFromHash = useCallback((id) => {
+    const hashMatch = window.location.hash.match(/#s=([^&]+)/);
+    if (!hashMatch) return false;
+    try {
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(hashMatch[1]))));
+      if (decoded.expiresAt && Date.now() > Number(decoded.expiresAt)) {
+        setRoomError('expired');
+        setSyncStatus('error');
+        return 'expired';
+      }
+      if (Array.isArray(decoded.tabs) && decoded.tabs.length > 0) {
+        setTabs(decoded.tabs);
+        setActiveTabId(decoded.activeTabId || decoded.tabs[0].id);
+      }
+      if (Array.isArray(decoded.images)) setImages(decoded.images);
+      if (decoded.expiresIn) setExpiresIn(decoded.expiresIn);
+      if (decoded.expiresAt) setExpiresAt(decoded.expiresAt);
+      setRoomError(null);
+      setSyncStatus('synced');
+      // Re-seed the serverless room so live sync resumes after a Vercel cold start
+      fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          expiresIn: decoded.expiresIn || 'infinite',
+          data: {
+            tabs: decoded.tabs || [],
+            activeTabId: decoded.activeTabId || decoded.tabs?.[0]?.id,
+            images: decoded.images || [],
+          },
+        }),
+      }).catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   // Load shared room from server (or portable #s= hash) when ID param is present
   const loadRoom = useCallback(async (id) => {
     setIsLoading(true);
     setRoomError(null);
     try {
-      // Check for portable snapshot hash (#s=...) first if server has no record
-      const hashMatch = window.location.hash.match(/#s=([^&]+)/);
       const res = await fetch(`/api/share?id=${encodeURIComponent(id)}`);
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
         if (Array.isArray(data.tabs) && data.tabs.length > 0) {
           setTabs(data.tabs);
@@ -172,40 +212,40 @@ export default function CodeShare() {
         setExpiresIn(data.expiresIn || 'infinite');
         setExpiresAt(data.expiresAt || null);
         setSyncStatus('synced');
-      } else if (hashMatch) {
-        try {
-          const decoded = JSON.parse(decodeURIComponent(escape(atob(hashMatch[1]))));
-          if (Array.isArray(decoded.tabs) && decoded.tabs.length > 0) {
-            setTabs(decoded.tabs);
-            setActiveTabId(decoded.activeTabId || decoded.tabs[0].id);
-          }
-          if (Array.isArray(decoded.images)) setImages(decoded.images);
-          setSyncStatus('local');
-          showToast('Loaded from portable share snapshot.');
-        } catch {
-          setRoomError(res.status === 410 ? 'expired' : 'not_found');
-          setSyncStatus('error');
-        }
-      } else {
+        return;
+      }
+
+      const restored = restoreFromHash(id);
+      if (restored === true) {
+        showToast('Restored shared workspace!');
+      } else if (restored !== 'expired') {
         setRoomError(res.status === 410 ? 'expired' : 'not_found');
         setSyncStatus('error');
       }
-    } catch (err) {
-      console.error('loadRoom error:', err);
-      setSyncStatus('error');
-      setRoomError('network');
-      showToast('Failed to connect to share database.');
+    } catch {
+      const restored = restoreFromHash(id);
+      if (restored === true) {
+        showToast('Restored shared workspace!');
+      } else if (restored !== 'expired') {
+        setSyncStatus('error');
+        setRoomError('network');
+        showToast('Failed to connect to share database.');
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [restoreFromHash]);
 
   // Trigger loads on parameter changes. When there is no room in the URL we
   // keep the workspace restored from localStorage instead of wiping it.
   useEffect(() => {
     if (roomIdFromPath) {
       setRoomId(roomIdFromPath);
-      loadRoom(roomIdFromPath);
+      if (justCreatedRoomRef.current === roomIdFromPath) {
+        justCreatedRoomRef.current = null;
+      } else {
+        loadRoom(roomIdFromPath);
+      }
     } else {
       setRoomId(null);
       setSyncStatus('local');
@@ -230,12 +270,13 @@ export default function CodeShare() {
 
       try {
         const res = await fetch(`/api/share?id=${encodeURIComponent(roomId)}`);
-        if (res.status === 404 || res.status === 410) {
+        const contentType = res.headers.get('content-type') || '';
+        if ((res.status === 404 || res.status === 410) && contentType.includes('application/json')) {
           setRoomError(res.status === 410 ? 'expired' : 'not_found');
           setSyncStatus('error');
           return;
         }
-        if (res.ok) {
+        if (res.ok && contentType.includes('application/json')) {
           const data = await res.json();
           let updated = false;
           if (data.tabs && data.tabs.length > 0) {
@@ -372,6 +413,52 @@ export default function CodeShare() {
     };
   };
 
+  const copyTextReliably = (text) => {
+    let copiedOk = false;
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      copiedOk = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {
+      // fallback to async clipboard API below
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+      copiedOk = true;
+    }
+    return copiedOk;
+  };
+
+  const buildShareHash = (tabsToShare, activeId, imagesToShare, expiryInfo = {}) => {
+    try {
+      const full = btoa(unescape(encodeURIComponent(JSON.stringify({
+        tabs: tabsToShare,
+        activeTabId: activeId,
+        images: imagesToShare,
+        ...expiryInfo,
+      }))));
+      if (full.length <= 28000) return `#s=${full}`;
+      const tabsOnly = btoa(unescape(encodeURIComponent(JSON.stringify({
+        tabs: tabsToShare,
+        activeTabId: activeId,
+        images: [],
+        ...expiryInfo,
+      }))));
+      if (tabsOnly.length <= 28000) return `#s=${tabsOnly}`;
+    } catch {
+      // ignore encoding errors
+    }
+    return '';
+  };
+
   const createShareLink = async () => {
     if (roomId && !roomError) {
       copyLinkToClipboard();
@@ -381,6 +468,20 @@ export default function CodeShare() {
     setSyncStatus('syncing');
     const newId = generateRoomId();
     const { tabsToShare, imagesToShare, activeId } = getSharedSubset();
+    const expiryMsMap = { '1h': 3600e3, '24h': 86400e3, '7d': 7 * 86400e3, '30d': 30 * 86400e3, infinite: 0 };
+    const ttlMs = expiryMsMap[expiresIn] || 0;
+    const predictedExpiresAt = ttlMs > 0 ? Date.now() + ttlMs : null;
+    const hashPart = buildShareHash(tabsToShare, activeId, imagesToShare, {
+      expiresIn,
+      expiresAt: predictedExpiresAt,
+    });
+    const shareUrl = `${window.location.origin}/share/${newId}${hashPart}`;
+
+    // Copy synchronously on user click before async fetch so browser never blocks clipboard access
+    copyTextReliably(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+
     try {
       const res = await fetch('/api/share', {
         method: 'POST',
@@ -394,22 +495,42 @@ export default function CodeShare() {
 
       if (res.ok) {
         const json = await res.json();
+        justCreatedRoomRef.current = newId;
         setRoomId(newId);
         setRoomError(null);
-        setExpiresAt(json.expiresAt || null);
+        setExpiresAt(json.expiresAt || predictedExpiresAt || null);
         setSyncStatus('synced');
         setSharePanelOpen(false);
-        navigate(`/share/${newId}`, { replace: true });
-        copyLinkToClipboard(newId);
+        navigate(`/share/${newId}${hashPart}`, { replace: true });
         showToast(`Shared ${tabsToShare.length + imagesToShare.length} file(s)! Link copied.`);
+      } else if (hashPart) {
+        justCreatedRoomRef.current = newId;
+        setRoomId(newId);
+        setRoomError(null);
+        setExpiresAt(predictedExpiresAt);
+        setSyncStatus('synced');
+        setSharePanelOpen(false);
+        navigate(`/share/${newId}${hashPart}`, { replace: true });
+        showToast(`Shared ${tabsToShare.length + imagesToShare.length} file(s)! Portable link copied.`);
       } else {
         setSyncStatus('error');
         showToast('Failed to create shared link. Please try again.');
       }
     } catch (err) {
       console.error('createShareLink error:', err);
-      setSyncStatus('error');
-      showToast('Error connecting to sharing endpoint.');
+      if (hashPart) {
+        justCreatedRoomRef.current = newId;
+        setRoomId(newId);
+        setRoomError(null);
+        setExpiresAt(predictedExpiresAt);
+        setSyncStatus('synced');
+        setSharePanelOpen(false);
+        navigate(`/share/${newId}${hashPart}`, { replace: true });
+        showToast(`Shared ${tabsToShare.length + imagesToShare.length} file(s)! Portable link copied.`);
+      } else {
+        setSyncStatus('error');
+        showToast('Error connecting to sharing endpoint.');
+      }
     }
   };
 
@@ -461,8 +582,12 @@ export default function CodeShare() {
   const copyLinkToClipboard = (idToUse) => {
     const id = idToUse || roomId;
     if (!id) return;
-    const url = `${window.location.origin}/share/${id}`;
-    navigator.clipboard.writeText(url);
+    const { tabsToShare, imagesToShare, activeId } = getSharedSubset();
+    const hashPart = window.location.hash.startsWith('#s=')
+      ? window.location.hash
+      : buildShareHash(tabsToShare, activeId, imagesToShare, { expiresIn, expiresAt });
+    const url = `${window.location.origin}/share/${id}${hashPart}`;
+    copyTextReliably(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     showToast('Workspace URL copied to clipboard!');
