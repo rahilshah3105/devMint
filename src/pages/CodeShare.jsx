@@ -847,96 +847,184 @@ export default function CodeShare() {
         </div>
       )}
 
-      {/* Share Options Panel (Expiry, File Count Limit, Selective File Picker) */}
+      {/* Share Options Panel (Modern Tag-Based Expiry, File Cap & Selective File Picker) */}
       {sharePanelOpen && (
-        <div className="glass-panel p-4 mb-4 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm font-medium flex items-center gap-2">
-                <Clock size={14} /> Link Expiry:
-                <select
-                  className="rename-input"
-                  style={{ width: 'auto', minWidth: '170px' }}
-                  value={expiresIn}
-                  onChange={(e) => {
-                    setExpiresIn(e.target.value);
-                    if (roomId && !roomError) triggerSave(tabs, activeTabId, images);
-                  }}
-                >
-                  <option value="infinite">Infinite (Until I stop)</option>
-                  <option value="1h">1 Hour</option>
-                  <option value="24h">24 Hours</option>
-                  <option value="7d">7 Days</option>
-                  <option value="30d">30 Days</option>
-                </select>
-              </label>
+        <div className="glass-panel share-options-panel">
+          <div className="share-options-header">
+            <div>
+              <h3 className="share-options-title">
+                <Share2 size={16} /> Share Options
+              </h3>
+              <p className="share-options-subtitle">
+                Click any tag to select or deselect. Your share link updates automatically.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="tab-close-btn"
+              style={{ width: '28px', height: '28px' }}
+              onClick={() => setSharePanelOpen(false)}
+              title="Close Share Options"
+              aria-label="Close Share Options"
+            >
+              <X size={16} />
+            </button>
+          </div>
 
-              <label className="text-sm font-medium flex items-center gap-2">
-                Max files to share:
-                <input
-                  type="number"
-                  min={0}
-                  max={tabs.length + images.length}
-                  value={shareLimitCount}
-                  onChange={(e) => setShareLimitCount(Math.max(0, Number(e.target.value) || 0))}
-                  className="rename-input"
-                  style={{ width: '80px' }}
-                  title="0 = share all selected files"
-                />
-                <span className="text-xs text-[var(--text-secondary)]">(0 = all)</span>
-              </label>
+          <div className="share-options-grid">
+            <div className="share-option-group">
+              <div className="share-option-label">
+                <span className="flex items-center gap-1.5">
+                  <Clock size={13} /> Link Expiry
+                </span>
+              </div>
+              <div className="share-tag-row">
+                {[
+                  { value: 'infinite', label: '∞ Infinite' },
+                  { value: '1h', label: '1 Hour' },
+                  { value: '24h', label: '24 Hours' },
+                  { value: '7d', label: '7 Days' },
+                  { value: '30d', label: '30 Days' },
+                ].map((opt) => {
+                  const isSelected = expiresIn === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`share-tag-pill ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        const next = isSelected && opt.value !== 'infinite' ? 'infinite' : opt.value;
+                        setExpiresIn(next);
+                        if (roomId && !roomError) triggerSave(tabs, activeTabId, images);
+                      }}
+                    >
+                      {isSelected && <Check size={13} />}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex gap-2">
-              <button className="secondary-button" onClick={copyPortableSnapshot}>
-                Copy Portable Snapshot Link
+            <div className="share-option-group">
+              <div className="share-option-label">
+                <span>Max Files to Share</span>
+              </div>
+              <div className="share-tag-row">
+                {[0, 1, 2, 3, 5, 10].map((count) => {
+                  const isSelected = shareLimitCount === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      className={`share-tag-pill ${isSelected ? 'selected' : ''}`}
+                      onClick={() => setShareLimitCount(isSelected && count !== 0 ? 0 : count)}
+                    >
+                      {isSelected && <Check size={13} />}
+                      <span>{count === 0 ? 'All Files' : `${count} ${count === 1 ? 'File' : 'Files'}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="share-option-group">
+            <div className="share-option-label">
+              <span>
+                Select Files ({(selectedTabIds ? selectedTabIds.length : tabs.length) + (selectedImageIds ? selectedImageIds.length : images.length)} of {tabs.length + images.length} selected)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="share-mini-link"
+                  onClick={() => {
+                    setSelectedTabIds(null);
+                    setSelectedImageIds(null);
+                  }}
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  className="share-mini-link"
+                  onClick={() => {
+                    setSelectedTabIds(tabs[0] ? [tabs[0].id] : []);
+                    setSelectedImageIds([]);
+                  }}
+                >
+                  Only First File
+                </button>
+              </div>
+            </div>
+
+            <div className="share-tag-row">
+              {tabs.map((t) => {
+                const selected = !selectedTabIds || selectedTabIds.includes(t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`share-tag-pill file-tag ${selected ? 'selected' : 'deselected'}`}
+                    onClick={() => {
+                      const base = selectedTabIds || tabs.map((x) => x.id);
+                      if (selected) {
+                        const next = base.filter((id) => id !== t.id);
+                        setSelectedTabIds(next);
+                      } else {
+                        setSelectedTabIds([...new Set([...base, t.id])]);
+                      }
+                    }}
+                    title={selected ? 'Click to deselect' : 'Click to select'}
+                  >
+                    <FileText size={13} />
+                    <span>{t.name}</span>
+                    {selected && <Check size={13} />}
+                  </button>
+                );
+              })}
+
+              {images.map((img) => {
+                const selected = !selectedImageIds || selectedImageIds.includes(img.id);
+                return (
+                  <button
+                    key={img.id}
+                    type="button"
+                    className={`share-tag-pill file-tag ${selected ? 'selected' : 'deselected'}`}
+                    onClick={() => {
+                      const base = selectedImageIds || images.map((x) => x.id);
+                      if (selected) {
+                        setSelectedImageIds(base.filter((id) => id !== img.id));
+                      } else {
+                        setSelectedImageIds([...new Set([...base, img.id])]);
+                      }
+                    }}
+                    title={selected ? 'Click to deselect' : 'Click to select'}
+                  >
+                    <ImageIcon size={13} />
+                    <span>{img.name}</span>
+                    {selected && <Check size={13} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="share-options-footer">
+            <div className="text-xs text-[var(--text-secondary)]">
+              {expiresAt
+                ? `Current link expires: ${new Date(expiresAt).toLocaleString()}`
+                : 'Portable snapshot included automatically when under ~21 KB.'}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className="secondary-button" onClick={copyPortableSnapshot}>
+                Copy Portable Snapshot
               </button>
-              <button className="primary-button" onClick={createShareLink}>
+              <button type="button" className="primary-button" onClick={createShareLink}>
                 {roomId && !roomError ? 'Update & Copy Link' : 'Share Selected'}
               </button>
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-2 items-center text-xs">
-            <span className="font-medium text-[var(--text-secondary)]">Select files:</span>
-            {tabs.map((t) => {
-              const checked = !selectedTabIds || selectedTabIds.includes(t.id);
-              return (
-                <label key={t.id} className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-color)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      const base = selectedTabIds || tabs.map((x) => x.id);
-                      setSelectedTabIds(e.target.checked ? [...new Set([...base, t.id])] : base.filter((id) => id !== t.id));
-                    }}
-                  />
-                  <span>{t.name}</span>
-                </label>
-              );
-            })}
-            {images.map((img) => {
-              const checked = !selectedImageIds || selectedImageIds.includes(img.id);
-              return (
-                <label key={img.id} className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-color)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      const base = selectedImageIds || images.map((x) => x.id);
-                      setSelectedImageIds(e.target.checked ? [...new Set([...base, img.id])] : base.filter((id) => id !== img.id));
-                    }}
-                  />
-                  <span>{img.name}</span>
-                </label>
-              );
-            })}
-          </div>
-          {expiresAt && (
-            <div className="text-xs text-[var(--text-secondary)]">
-              Current link expires: {new Date(expiresAt).toLocaleString()}
-            </div>
-          )}
         </div>
       )}
 
