@@ -8,6 +8,7 @@ import FileTabs from '../components/FileTabs';
 import { FastForward, Play, Trash2, Upload } from 'lucide-react';
 import { downloadText, ensureExtension, readFileAsText } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import './ToolPage.css';
 
 const WORKSPACE_KEY = 'devmint-jsrunner-workspace';
@@ -373,7 +374,8 @@ export default function JSRunner() {
               path={`file:///${activeFile?.id || 'script'}`}
               defaultLanguage="javascript"
               language="javascript"
-              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              beforeMount={defineDevMintThemes}
+              theme={getDevMintMonacoTheme(theme)}
               value={activeFile?.content || ''}
               onChange={(value) => {
                 if (!activeFile) return;

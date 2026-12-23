@@ -439,7 +439,7 @@
 
 @media (max-width: 768px) {
   .tool-page {
-    padding: 16px;
+    padding: 56px 16px 20px;
     gap: 16px;
   }
   .tool-header h2 {

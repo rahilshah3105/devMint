@@ -43,7 +43,7 @@ const navGroups = [
       { name: "Code Formatter", path: "/formatter", icon: <AlignLeft size={18} /> },
       { name: "Multi-Lang Editor", path: "/editor", icon: <Code2 size={18} /> },
       { name: "Diff Checker", path: "/diff", icon: <GitCompare size={18} /> },
-      { name: "Code Shrinker \\n", path: "/shrinker", icon: <FileJson size={18} /> },
+      { name: "Code Shrinker", path: "/shrinker", icon: <FileJson size={18} /> },
       { name: "Code & Note Share", path: "/share", icon: <Share2 size={18} /> },
     ]
   },

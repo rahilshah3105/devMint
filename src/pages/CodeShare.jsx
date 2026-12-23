@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import {
   Share2,
   Copy,
@@ -1319,7 +1320,8 @@ export default function CodeShare() {
               height="100%"
               defaultLanguage="plaintext"
               language={activeTab?.language || 'plaintext'}
-              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              beforeMount={defineDevMintThemes}
+              theme={getDevMintMonacoTheme(theme)}
               value={activeTab?.content || ''}
               onChange={handleContentChange}
               options={{

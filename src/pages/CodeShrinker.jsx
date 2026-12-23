@@ -80,7 +80,7 @@ export default function CodeShrinker() {
     <div className="tool-page h-full flex flex-col overflow-y-auto">
       <header className="tool-header">
         <div>
-          <h2>Code \\n Shrinker</h2>
+          <h2>Code Shrinker</h2>
           <p>Easily convert your multi-line code/JSON into a single-line string with escaped newlines.</p>
         </div>
         <div className="flex gap-2 items-center">

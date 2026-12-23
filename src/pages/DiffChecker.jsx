@@ -7,6 +7,7 @@ import FileActions from '../components/FileActions';
 import { LANGUAGES } from '../utils/constants';
 import { ensureExtension } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import './ToolPage.css';
 
 export default function DiffChecker() {
@@ -75,7 +76,8 @@ export default function DiffChecker() {
               height="100%"
               defaultLanguage={language}
               language={language}
-              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              beforeMount={defineDevMintThemes}
+              theme={getDevMintMonacoTheme(theme)}
               value={originalCode}
               onChange={v => setOriginalCode(v ?? '')}
               options={{
@@ -106,7 +108,8 @@ export default function DiffChecker() {
               height="100%"
               defaultLanguage={language}
               language={language}
-              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              beforeMount={defineDevMintThemes}
+              theme={getDevMintMonacoTheme(theme)}
               value={modifiedCode}
               onChange={v => setModifiedCode(v ?? '')}
               options={{

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import ResourceLinks from '../components/ResourceLinks';
 import CustomSelect from '../components/CustomSelect';
 import FileActions from '../components/FileActions';
@@ -481,7 +482,8 @@ export default function RemoteRunner() {
               height="100%"
               path={`file:///${activeFile?.id || 'program'}`}
               language={monacoLanguage}
-              theme={theme === 'dark' ? 'vs-dark' : 'light'}
+              beforeMount={defineDevMintThemes}
+              theme={getDevMintMonacoTheme(theme)}
               value={activeFile?.content || ''}
               onChange={(value) => activeFile && updateFile(activeFile.id, { content: value || '' })}
               onMount={handleEditorDidMount}

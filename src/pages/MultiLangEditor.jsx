@@ -7,6 +7,7 @@ import FileActions from '../components/FileActions';
 import { LANGUAGES } from '../utils/constants';
 import { ensureExtension, languageFromFilename } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import './ToolPage.css';
 
 export default function MultiLangEditor() {
@@ -72,7 +73,8 @@ export default function MultiLangEditor() {
         <Editor
           height="100%"
           language={language}
-          theme={theme === 'dark' ? 'vs-dark' : 'light'}
+          beforeMount={defineDevMintThemes}
+          theme={getDevMintMonacoTheme(theme)}
           value={code}
           onChange={(val) => setCode(val || '')}
           options={{

@@ -8,6 +8,7 @@ import { ensureExtension, languageFromFilename } from '../utils/fileUtils';
 import CustomSelect from '../components/CustomSelect';
 import { LANGUAGES } from '../utils/constants';
 import { useTheme } from '../contexts/ThemeContext';
+import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
 import './ToolPage.css';
 
 export default function CodeFormatter() {
@@ -110,7 +111,8 @@ export default function CodeFormatter() {
           height="100%"
           defaultLanguage="javascript"
           language={language}
-          theme={theme === 'dark' ? 'vs-dark' : 'light'}
+          beforeMount={defineDevMintThemes}
+          theme={getDevMintMonacoTheme(theme)}
           defaultValue="// Paste your messy code here&#10;function test(){console.log( 'hello' );}"
           onMount={handleEditorDidMount}
           options={{
