@@ -31,6 +31,12 @@
   --glass-bg: rgba(17, 24, 41, 0.78);
   --header-glass-bg: rgba(12, 18, 32, 0.6);
 
+  --surface-subtle: rgba(15, 23, 42, 0.45);
+  --surface-header: rgba(15, 23, 42, 0.55);
+  --surface-pill: rgba(255, 255, 255, 0.04);
+  --surface-pill-hover: rgba(255, 255, 255, 0.09);
+  --surface-tab-active: rgba(255, 255, 255, 0.1);
+
   --bg-secondary-btn: rgba(148, 163, 184, 0.1);
   --bg-secondary-btn-hover: rgba(148, 163, 184, 0.18);
   --text-secondary-btn: #f1f5f9;
@@ -60,6 +66,12 @@
 
   --glass-bg: rgba(255, 255, 255, 0.8);
   --header-glass-bg: rgba(241, 245, 249, 0.6);
+
+  --surface-subtle: #f1f5f9;
+  --surface-header: #f1f5f9;
+  --surface-pill: #ffffff;
+  --surface-pill-hover: #e2e8f0;
+  --surface-tab-active: #ffffff;
 
   --bg-secondary-btn: rgba(15, 23, 42, 0.05);
   --bg-secondary-btn-hover: rgba(15, 23, 42, 0.08);
@@ -150,7 +162,7 @@ select {
 input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: var(--surface-pill);
   margin: 0;
   font: inherit;
   color: currentColor;

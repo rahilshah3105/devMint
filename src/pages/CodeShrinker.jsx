@@ -108,7 +108,7 @@ export default function CodeShrinker() {
         </div>
         {tab === 'add' && (
           <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)] transition-colors shrink-0">
-            <div className="relative flex items-center justify-center w-4 h-4 rounded border border-zinc-500 bg-zinc-800/30 hover:border-[var(--accent-primary)] transition-all">
+            <div className="relative flex items-center justify-center w-4 h-4 rounded border border-[var(--border-light)] bg-[var(--surface-pill)] hover:border-[var(--accent-primary)] transition-all">
               <input
                 type="checkbox"
                 className="sr-only"
@@ -117,7 +117,7 @@ export default function CodeShrinker() {
               />
               {removeIndentation && (
                 <div className="absolute inset-0 flex items-center justify-center bg-[var(--accent-primary)] rounded">
-                  <Check size={12} className="text-[var(--bg-main)] stroke-[3]" />
+                  <Check size={12} className="text-white stroke-[3]" />
                 </div>
               )}
             </div>

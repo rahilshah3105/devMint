@@ -46,7 +46,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--surface-header);
   border-bottom: 1px solid var(--border-light);
   padding: 8px 12px 0 12px;
   gap: 4px;
@@ -58,7 +58,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-pill);
   border: 1px solid var(--border-light);
   border-bottom: none;
   border-radius: 8px 8px 0 0;
@@ -73,7 +73,7 @@
 }
 
 .editor-tab:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-pill-hover);
   color: var(--text-primary);
 }
 
@@ -117,7 +117,7 @@
   margin-bottom: 6px;
   margin-left: 6px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-pill);
   border: 1px dashed var(--border-light);
   color: var(--text-secondary);
   transition: all 0.2s ease;
@@ -157,7 +157,7 @@
 }
 
 .rename-input {
-  background: rgba(0, 0, 0, 0.15);
+  background: var(--surface-pill);
   border: 1px solid var(--border-light);
   border-radius: 6px;
   padding: 6px 12px;
@@ -187,7 +187,7 @@
 .share-link-box {
   display: flex;
   align-items: center;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
   border-radius: 8px;
   padding: 4px 4px 4px 12px;
@@ -239,7 +239,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid var(--border-light);
-  background: rgba(0, 0, 0, 0.15);
+  background: var(--surface-subtle);
 }
 
 .status-dot {
@@ -282,7 +282,7 @@
 
 /* QR Code & Tips Card */
 .tips-card {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-subtle);
   border: 1px solid var(--border-light);
   border-radius: 12px;
   padding: 16px;
@@ -458,7 +458,7 @@
 .image-share-section {
   border-top: 1px solid var(--border-light);
   padding: 12px 14px 14px;
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--surface-subtle);
   flex-shrink: 0;
 }
 
@@ -642,7 +642,7 @@
   font-weight: 500;
   line-height: 1.2;
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-pill);
   border: 1px solid var(--border-light);
   cursor: pointer;
   transition: all 0.18s ease;
@@ -651,7 +651,7 @@
 
 .share-tag-pill:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-pill-hover);
   border-color: rgba(148, 163, 184, 0.4);
   transform: translateY(-1px);
 }
@@ -664,10 +664,24 @@
   font-weight: 600;
 }
 
+[data-theme='light'] .share-tag-pill.selected {
+  color: #1e3a8a;
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.16);
+}
+
 .share-tag-pill.file-tag.selected {
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.16));
   border-color: rgba(52, 211, 153, 0.72);
   box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.22), 0 4px 12px rgba(16, 185, 129, 0.15);
+}
+
+[data-theme='light'] .share-tag-pill.file-tag.selected {
+  color: #065f46;
+  background: rgba(5, 150, 105, 0.14);
+  border-color: rgba(5, 150, 105, 0.55);
+  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
 .share-tag-pill.deselected {
