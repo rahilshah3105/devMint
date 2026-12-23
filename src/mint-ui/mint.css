@@ -6,31 +6,31 @@
 
 :root,
 [data-mint-theme='dark'] {
-  --mint-bg: #0a0a0b;
-  --mint-bg-elevated: #121214;
-  --mint-bg-card: #18181b;
-  --mint-bg-card-hover: #27272a;
-  --mint-bg-hover: #27272a;
-  --mint-bg-soft: rgba(255, 255, 255, 0.04);
+  --mint-bg: #060913;
+  --mint-bg-elevated: #0c1220;
+  --mint-bg-card: #111829;
+  --mint-bg-card-hover: #172036;
+  --mint-bg-hover: #172036;
+  --mint-bg-soft: rgba(148, 163, 184, 0.08);
 
-  --mint-text: #f4f4f5;
-  --mint-text-secondary: #a1a1aa;
-  --mint-text-muted: #71717a;
+  --mint-text: #f8fafc;
+  --mint-text-secondary: #cbd5e1;
+  --mint-text-muted: #8494ad;
 
-  --mint-accent: #3b82f6;
-  --mint-accent-hover: #2563eb;
-  --mint-accent-2: #8b5cf6;
-  --mint-accent-soft: rgba(59, 130, 246, 0.12);
-  --mint-accent-2-soft: rgba(139, 92, 246, 0.12);
+  --mint-accent: #6366f1;
+  --mint-accent-hover: #818cf8;
+  --mint-accent-2: #06b6d4;
+  --mint-accent-soft: rgba(99, 102, 241, 0.16);
+  --mint-accent-2-soft: rgba(6, 182, 212, 0.15);
   --mint-success: #10b981;
   --mint-warning: #f59e0b;
-  --mint-error: #ef4444;
+  --mint-error: #f43f5e;
 
-  --mint-border: rgba(255, 255, 255, 0.1);
-  --mint-border-strong: rgba(255, 255, 255, 0.18);
-  --mint-glass: rgba(18, 18, 20, 0.72);
-  --mint-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-  --mint-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --mint-border: rgba(148, 163, 184, 0.13);
+  --mint-border-strong: rgba(148, 163, 184, 0.26);
+  --mint-glass: rgba(12, 18, 32, 0.78);
+  --mint-shadow: 0 20px 54px rgba(2, 6, 23, 0.62);
+  --mint-shadow-sm: 0 8px 26px rgba(2, 6, 23, 0.38);
 
   --mint-radius-sm: 8px;
   --mint-radius: 12px;
@@ -56,7 +56,7 @@
   --accent-error: var(--mint-error);
   --accent-warning: var(--mint-warning);
   --border-light: var(--mint-border);
-  --border-focus: rgba(59, 130, 246, 0.5);
+  --border-focus: rgba(99, 102, 241, 0.55);
   --glass-bg: var(--mint-glass);
 }
 
@@ -142,11 +142,18 @@ body.mint-body {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(900px 420px at 15% -10%, rgba(59, 130, 246, 0.12), transparent 60%),
-    radial-gradient(700px 360px at 95% 0%, rgba(139, 92, 246, 0.1), transparent 55%),
+    radial-gradient(960px 440px at 14% -8%, rgba(99, 102, 241, 0.15), transparent 60%),
+    radial-gradient(760px 380px at 92% 0%, rgba(16, 185, 129, 0.11), transparent 56%),
     var(--mint-bg);
   color: var(--mint-text);
   font-family: var(--mint-font);
+}
+
+[data-mint-theme='light'] .mint-app {
+  background:
+    radial-gradient(900px 420px at 15% -10%, rgba(37, 99, 235, 0.08), transparent 60%),
+    radial-gradient(700px 360px at 95% 0%, rgba(124, 58, 237, 0.06), transparent 55%),
+    var(--mint-bg);
 }
 
 .mint-app *,
