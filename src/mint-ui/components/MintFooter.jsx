@@ -30,7 +30,7 @@ export default function MintFooter({
             </span>
             <span className="mint-brand-text">
               <strong>{brand}</strong>
-              <span>Part of the Mint suite</span>
+              <span>Part of the <a href="https://mintkit.onrender.com/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--mint-accent, #6366f1)", fontWeight: 600 }}>ToolTrove</a> suite</span>
             </span>
           </a>
           <p>{description}</p>

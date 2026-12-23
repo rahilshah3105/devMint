@@ -11,6 +11,13 @@
   overflow-x: hidden;
 }
 
+@media (max-width: 768px) {
+  .tool-page {
+    padding: 56px 16px 20px;
+    gap: 16px;
+  }
+}
+
 .tool-header {
   display: flex;
   flex-wrap: wrap;

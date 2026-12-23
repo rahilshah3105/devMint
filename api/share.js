@@ -22,6 +22,66 @@ function getKvConfig() {
   return url && token ? { url, token } : null;
 }
 
+function getBlobToken() {
+  return process.env.BLOB_READ_WRITE_TOKEN || '';
+}
+
+async function readBlobRoom(id, token) {
+  const listRes = await fetch(
+    `https://blob.vercel-storage.com?prefix=${encodeURIComponent(`devmint-shares/${id}.json`)}&limit=1`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!listRes.ok) return null;
+  const listData = await listRes.json();
+  const match = Array.isArray(listData?.blobs)
+    ? listData.blobs.find((b) => b.pathname === `devmint-shares/${id}.json`)
+    : null;
+  if (!match?.url) return null;
+  const dataRes = await fetch(match.url, { cache: 'no-store' });
+  if (!dataRes.ok) return null;
+  return dataRes.json();
+}
+
+async function writeBlobRoom(id, payload, token) {
+  const putRes = await fetch(
+    `https://blob.vercel-storage.com/devmint-shares/${encodeURIComponent(id)}.json`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'x-content-type': 'application/json',
+        'x-add-random-suffix': '0',
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!putRes.ok) {
+    throw new Error(`Blob write error: ${putRes.statusText}`);
+  }
+}
+
+async function deleteBlobRoom(id, token) {
+  const listRes = await fetch(
+    `https://blob.vercel-storage.com?prefix=${encodeURIComponent(`devmint-shares/${id}.json`)}&limit=1`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!listRes.ok) return;
+  const listData = await listRes.json();
+  const urls = (listData?.blobs || [])
+    .filter((b) => b.pathname === `devmint-shares/${id}.json`)
+    .map((b) => b.url);
+  if (!urls.length) return;
+  await fetch('https://blob.vercel-storage.com/delete', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ urls }),
+  });
+}
+
 function safeId(raw) {
   return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
 }
@@ -70,6 +130,7 @@ export default async function handler(req, res) {
   }
 
   const kv = getKvConfig();
+  const blobToken = getBlobToken();
   if (!global.shareRooms) {
     global.shareRooms = new Map();
   }
@@ -99,9 +160,25 @@ export default async function handler(req, res) {
           }).catch(() => {});
           return res.status(410).json({ error: 'Share link has expired' });
         }
-        return res.status(200).json(record);
+        return res.status(200).json({ ...record, persisted: true });
       } catch (err) {
         return res.status(500).json({ error: 'Database fetch failed', details: err.message });
+      }
+    }
+
+    if (blobToken) {
+      try {
+        const record = await readBlobRoom(id, blobToken);
+        if (!record) {
+          return res.status(404).json({ error: 'Share link not found or stopped by owner' });
+        }
+        if (isExpired(record)) {
+          await deleteBlobRoom(id, blobToken).catch(() => {});
+          return res.status(410).json({ error: 'Share link has expired' });
+        }
+        return res.status(200).json({ ...record, persisted: true });
+      } catch (err) {
+        return res.status(500).json({ error: 'Blob fetch failed', details: err.message });
       }
     }
 
@@ -115,7 +192,7 @@ export default async function handler(req, res) {
       return res.status(410).json({ error: 'Share link has expired' });
     }
     global.shareRooms.set(id, record);
-    return res.status(200).json(record);
+    return res.status(200).json({ ...record, persisted: false });
   }
 
   // POST: Create or live-update shared room
@@ -168,15 +245,24 @@ export default async function handler(req, res) {
               headers: { Authorization: `Bearer ${kv.token}` },
             }).catch(() => {});
           }
-          return res.status(200).json({ ok: true, source: 'kv', expiresAt, updatedAt: payload.updatedAt });
+          return res.status(200).json({ ok: true, source: 'kv', persisted: true, expiresAt, updatedAt: payload.updatedAt });
         } catch (kvErr) {
           return res.status(500).json({ error: 'Failed saving to KV', details: kvErr.message });
         }
       }
 
+      if (blobToken) {
+        try {
+          await writeBlobRoom(id, payload, blobToken);
+          return res.status(200).json({ ok: true, source: 'blob', persisted: true, expiresAt, updatedAt: payload.updatedAt });
+        } catch (blobErr) {
+          return res.status(500).json({ error: 'Failed saving to Blob', details: blobErr.message });
+        }
+      }
+
       global.shareRooms.set(id, payload);
       writeTmpRoom(id, payload);
-      return res.status(200).json({ ok: true, source: 'memory', expiresAt, updatedAt: payload.updatedAt });
+      return res.status(200).json({ ok: true, source: 'memory', persisted: false, expiresAt, updatedAt: payload.updatedAt });
     } catch (err) {
       return res.status(500).json({ error: 'Internal Server Error', details: err.message });
     }
@@ -195,6 +281,15 @@ export default async function handler(req, res) {
           method: 'POST',
           headers: { Authorization: `Bearer ${kv.token}` },
         });
+        return res.status(200).json({ ok: true, revoked: true });
+      } catch (err) {
+        return res.status(500).json({ error: 'Failed to stop sharing', details: err.message });
+      }
+    }
+
+    if (blobToken) {
+      try {
+        await deleteBlobRoom(id, blobToken);
         return res.status(200).json({ ok: true, revoked: true });
       } catch (err) {
         return res.status(500).json({ error: 'Failed to stop sharing', details: err.message });

@@ -1,7 +1,7 @@
 .share-layout {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -10,6 +10,7 @@
 @media (min-width: 1024px) {
   .share-layout {
     flex-direction: row;
+    align-items: stretch;
   }
 }
 
@@ -25,13 +26,19 @@
 }
 
 .share-sidebar {
-  flex: 1;
+  flex: 0 0 360px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
   border-radius: 16px;
-  padding: 24px;
+  padding: 22px;
   min-width: 280px;
+}
+
+@media (max-width: 1023px) {
+  .share-sidebar {
+    flex: 1 1 auto;
+  }
 }
 
 /* Tabs Row */
@@ -554,7 +561,7 @@
 .share-options-panel {
   border-radius: 16px;
   padding: 20px 24px;
-  margin-bottom: 20px;
+  margin-bottom: 4px;
   display: flex;
   flex-direction: column;
   gap: 18px;

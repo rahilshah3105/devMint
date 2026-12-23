@@ -10,32 +10,32 @@
 }
 
 [data-theme='dark'] {
-  --bg-main: #0a0a0b;
-  --bg-sidebar: #121214;
-  --bg-card: #18181b;
-  --bg-card-hover: #27272a;
-  --bg-hover: #27272a;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #52525b;
+  --bg-main: #060913;
+  --bg-sidebar: #0c1220;
+  --bg-card: #111829;
+  --bg-card-hover: #162036;
+  --bg-hover: #162036;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
 
-  --accent-primary: #3b82f6;
-  --accent-secondary: #8b5cf6;
+  --accent-primary: #6366f1;
+  --accent-secondary: #06b6d4;
   --accent-success: #10b981;
   --accent-error: #ef4444;
   --accent-warning: #f59e0b;
 
-  --border-light: rgba(255, 255, 255, 0.1);
-  --border-focus: rgba(59, 130, 246, 0.5);
+  --border-light: rgba(148, 163, 184, 0.14);
+  --border-focus: rgba(99, 102, 241, 0.55);
 
-  --glass-bg: rgba(24, 24, 27, 0.7);
-  --header-glass-bg: rgba(0, 0, 0, 0.2);
+  --glass-bg: rgba(17, 24, 41, 0.78);
+  --header-glass-bg: rgba(12, 18, 32, 0.6);
 
-  --bg-secondary-btn: rgba(255, 255, 255, 0.08);
-  --bg-secondary-btn-hover: rgba(255, 255, 255, 0.15);
-  --text-secondary-btn: #ffffff;
-  --border-secondary-btn: rgba(255, 255, 255, 0.1);
-  --border-secondary-btn-hover: rgba(255, 255, 255, 0.2);
+  --bg-secondary-btn: rgba(148, 163, 184, 0.1);
+  --bg-secondary-btn-hover: rgba(148, 163, 184, 0.18);
+  --text-secondary-btn: #f1f5f9;
+  --border-secondary-btn: rgba(148, 163, 184, 0.18);
+  --border-secondary-btn-hover: rgba(148, 163, 184, 0.3);
 }
 
 [data-theme='light'] {

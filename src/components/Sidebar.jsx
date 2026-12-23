@@ -147,7 +147,15 @@ export default function Sidebar({ isOpen, setIsOpen, onOpenSearch }) {
           </div>
           <div className="logo-text" style={{ overflow: 'hidden' }}>
             <h1 style={{color: 'var(--text-primary)'}}>DevMint</h1>
-            <span>Pro Utilities</span>
+            <a
+              href="https://mintkit.onrender.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '0.72rem', color: 'var(--accent-primary)', fontWeight: 600 }}
+              title="Open ToolTrove Hub"
+            >
+              ToolTrove Suite ↗
+            </a>
           </div>
         </div>
 

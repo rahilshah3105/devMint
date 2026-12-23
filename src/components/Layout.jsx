@@ -451,7 +451,8 @@ export default function Layout() {
         <footer className="footer-section">
           <div className="footer-content">
             <div className="footer-left">
-              <a href="/privacy.html" className="footer-link">Privacy Policy</a>
+              <a href="https://mintkit.onrender.com/" target="_blank" rel="noopener noreferrer" className="footer-link" style={{ fontWeight: 600, color: 'var(--accent-primary)' }}>ToolTrove</a>
+              <a href="/privacy.html" className="footer-link" style={{ marginLeft: 12 }}>Privacy Policy</a>
               <a href="/terms.html" className="footer-link" style={{ marginLeft: 12 }}>Terms</a>
               <a href="/contact.html" className="footer-link" style={{ marginLeft: 12 }}>Contact</a>
             </div>
