@@ -19,7 +19,7 @@
   flex-direction: column;
   border-radius: 16px;
   overflow: hidden;
-  min-height: 500px;
+  min-height: max(540px, calc(100dvh - 200px));
   min-width: 0;
   width: 100%;
 }

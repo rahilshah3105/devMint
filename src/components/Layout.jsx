@@ -409,7 +409,7 @@ export default function Layout() {
           </button>
         )}
 
-        {/* Top Ad Slot */}
+        {/* Top Ad Slot — temporarily disabled
         <div className="w-full px-4 md:px-8 pt-6 pb-0 box-border overflow-hidden">
           <AdBanner
             client={import.meta.env.VITE_ADSENSE_CLIENT_ID}
@@ -417,13 +417,14 @@ export default function Layout() {
             mode={theme}
           />
         </div>
+        */}
 
         {/* Dynamic Tool Content */}
         <div className="layout-content-area">
           <Outlet />
         </div>
 
-        {/* Bottom Ad Slot */}
+        {/* Bottom Ad Slot — temporarily disabled
         <div className="w-full px-4 md:px-8 pt-0 pb-6 mt-auto box-border overflow-hidden">
           <AdBanner
             client={import.meta.env.VITE_ADSENSE_CLIENT_ID}
@@ -431,8 +432,9 @@ export default function Layout() {
             mode={theme}
           />
         </div>
+        */}
 
-        {/* Support and sponsor — labelled, fixed-height, never overlay the tool */}
+        {/* Support and sponsor — temporarily disabled
         <div className="mint-container" style={{ paddingBottom: 24 }}>
           <div className="mint-grid">
             <SponsorCard
@@ -440,9 +442,10 @@ export default function Layout() {
               description="DevMint is used by developers for formatting, diffing, JSON work and code sharing. Sponsor placements stay useful and clearly labelled."
               cta="Ask about placement"
             />
-            {/* <DonateCard compact /> — donate section temporarily disabled */}
+            <DonateCard compact />
           </div>
         </div>
+        */}
 
         {/* Premium Footer */}
         <footer className="footer-section">
