@@ -6,6 +6,16 @@
 
 export const ALL_APPS = [
   {
+    name: "DevMint",
+    url: "https://devmint-tools.vercel.app/",
+    localUrl: "http://localhost:5184/",
+    description: "Developer utilities for formatting, JSON, regex, JWT, hashes, runners and converters.",
+    tag: "Developer tools",
+    theme: "developer-tools",
+    color: "#8b5cf6",
+    iconKey: "code",
+  },
+  {
     name: "Image Studio",
     url: "https://image-editor-studio.netlify.app/",
     localUrl: "http://localhost:5175/",
@@ -24,16 +34,6 @@ export const ALL_APPS = [
     theme: "social",
     color: "#ec4899",
     iconKey: "instagram",
-  },
-  {
-    name: "Mintkit/ToolTrove",
-    url: "https://mintkit.onrender.com/apps",
-    localUrl: "http://localhost:5177/",
-    description: "A unified Mintkit hub for developer tools, media tools, finance utilities and project discovery.",
-    tag: "All-in-one hub",
-    theme: "developer-tools",
-    color: "#7c3aed",
-    iconKey: "code",
   },
   {
     name: "NewsPulse",
@@ -129,7 +129,7 @@ export function isLocalAppEnvironment() {
 }
 
 const SUBDOMAINS = {
-  ToolTrove: 'tooltrove',
+  DevMint: 'devmint',
   PassGen: 'passgen',
   TaskMint: 'taskmint',
   TextMint: 'textmint',

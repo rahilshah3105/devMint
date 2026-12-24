@@ -9,6 +9,7 @@ import { FastForward, Play, Trash2, Upload } from 'lucide-react';
 import { downloadText, ensureExtension, readFileAsText } from '../utils/fileUtils';
 import { useTheme } from '../contexts/ThemeContext';
 import { defineDevMintThemes, getDevMintMonacoTheme } from '../utils/monacoTheme';
+import { runInSandbox } from '../utils/sandboxRunner';
 import './ToolPage.css';
 
 const WORKSPACE_KEY = 'devmint-jsrunner-workspace';
@@ -49,70 +50,6 @@ function readWorkspace() {
   } catch {
     return null;
   }
-}
-
-function stringifyValue(value) {
-  if (typeof value === 'string') return value;
-  if (value instanceof Error) return `${value.name}: ${value.message}`;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * Execute a file in the browser and capture console output.
- * Kept pure so "Run All" can execute several files in sequence.
- */
-function executeJavaScript(source, label) {
-  const logs = [];
-  const originalConsole = {
-    log: console.log,
-    error: console.error,
-    warn: console.warn,
-    info: console.info,
-    debug: console.debug,
-  };
-
-  const capture = (type) => (...args) => {
-    logs.push({ type, message: args.map(stringifyValue).join(' ') });
-  };
-
-  console.log = capture('log');
-  console.debug = capture('debug');
-  console.error = capture('error');
-  console.warn = capture('warn');
-  console.info = capture('info');
-
-  try {
-    logs.push({ type: 'info', message: `=== Running ${label} ===` });
-
-    let result;
-    try {
-      const wrappedCode = `(function(){\n${source}\n})();\n//# sourceURL=${label.replace(/\s+/g, '-')}`;
-      result = eval(wrappedCode);
-    } catch (evalError) {
-      if (evalError instanceof SyntaxError) throw evalError;
-      result = new Function(source)();
-    }
-
-    if (result !== undefined) {
-      logs.push({ type: 'log', message: `Return value: ${stringifyValue(result)}` });
-    }
-
-    logs.push({ type: 'success', message: '✓ Execution completed!' });
-  } catch (error) {
-    logs.push({ type: 'error', message: `[${error.name}] ${error.message}` });
-  } finally {
-    console.log = originalConsole.log;
-    console.error = originalConsole.error;
-    console.warn = originalConsole.warn;
-    console.info = originalConsole.info;
-    console.debug = originalConsole.debug;
-  }
-
-  return logs;
 }
 
 export default function JSRunner() {
@@ -175,19 +112,25 @@ export default function JSRunner() {
     setFiles((prev) => prev.map((file) => (file.id === id ? { ...file, ...patch } : file)));
   };
 
-  const runActive = () => {
+  const runActive = async () => {
     if (!activeFile) return;
-    const logs = executeJavaScript(activeFile.content, activeFile.name);
+    updateFile(activeFile.id, { logs: [{ type: 'info', message: 'Running in sandbox…' }] });
+    const logs = await runInSandbox(activeFile.content, activeFile.name);
     updateFile(activeFile.id, { logs });
   };
 
   // Run every open file in order; each tab keeps its own output.
-  const runAll = () => {
+  const runAll = async () => {
     if (!files.length) return;
-    setFiles((prev) => prev.map((file) => ({
-      ...file,
-      logs: executeJavaScript(file.content, file.name),
-    })));
+    const snapshot = files.map((file) => ({ id: file.id, content: file.content, name: file.name }));
+    setFiles((prev) => prev.map((file) => ({ ...file, logs: [{ type: 'info', message: 'Queued…' }] })));
+    for (const file of snapshot) {
+      // Sequential on purpose: each file gets its own worker, and running them
+      // one at a time keeps output ordering predictable.
+      // eslint-disable-next-line no-await-in-loop
+      const logs = await runInSandbox(file.content, file.name);
+      updateFile(file.id, { logs });
+    }
   };
 
   const saveActive = () => {

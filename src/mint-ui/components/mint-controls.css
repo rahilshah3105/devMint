@@ -136,7 +136,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 90;
+  z-index: 200;
   min-width: 100%;
   padding: 6px;
   overflow: auto;
